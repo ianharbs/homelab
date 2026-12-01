@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14171c">
+<meta name="robots" content="noindex">
+<title>Trabalho · Impressão 3D</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <img src="icone.svg" alt="" width="34" height="34">
+  <div><h1>Impressão 3D</h1><p id="hora">Carregando…</p></div>
+  <span id="chip" class="chip">—</span>
+</header>
+<p id="alerta" class="alerta" role="status" hidden></p>
+<main>
+  <section class="painel agora" aria-labelledby="t-agora">
+    <figure><img id="camera" alt="Imagem da câmera da impressora" hidden><div id="semcamera">Sem imagem da câmera</div><figcaption id="camhora"></figcaption></figure>
+    <div class="info">
+      <h2 id="t-agora">Agora</h2>
+      <div class="peca"><img id="mini" alt="" hidden><div><p id="arquivo" class="arquivo">—</p><p id="detalhe" class="fraco"></p></div></div>
+      <div id="prog" hidden><div class="pct"><b id="pct">0%</b><span id="fim" class="fraco"></span></div><progress id="barra" max="100" value="0" aria-label="Progresso da impressão"></progress></div>
+      <dl class="medidas"><div><dt>Bico</dt><dd id="bico">—</dd></div><div><dt>Mesa</dt><dd id="mesa">—</dd></div><div><dt>ACE</dt><dd id="ace">—</dd></div><div><dt>Secagem</dt><dd id="seca">—</dd></div></dl>
+    </div>
+  </section>
+
+  <section class="painel largo" aria-labelledby="t-ped"><div class="topo"><h2 id="t-ped">Pedidos</h2><span id="pedhora" class="fraco"></span></div><ol id="pedidos" class="fluxo"></ol></section>
+
+  <section class="painel" aria-labelledby="t-rolos"><h2 id="t-rolos">Rolos</h2><ul id="rolos" class="lista"></ul><ul id="avisos" class="avisos"></ul></section>
+  <section class="painel" aria-labelledby="t-hist"><h2 id="t-hist">Últimas impressões</h2><ul id="hist" class="lista"></ul></section>
+  <section class="painel" aria-labelledby="t-custo"><h2 id="t-custo">Últimos 30 dias</h2><dl id="custos" class="medidas"></dl><h2 class="sub">Comprar</h2><ul id="compras" class="lista"></ul></section>
+
+  <nav class="painel largo" aria-labelledby="t-atalhos"><h2 id="t-atalhos">Atalhos</h2><div class="atalhos">
+    <a href="https://ha.ihome.dev.br/dashboard-trabalho/producao"><b>Home Assistant</b><span>Controles, secagem e tomadas</span></a>
+    <a href="https://farol.ihome.dev.br"><b>FarolPrint</b><span>Impressora, fila e arquivos</span></a>
+    <a href="https://tasks.ihome.dev.br/projects/3"><b>Pedidos</b><span>Quadro no Vikunja</span></a>
+    <a href="https://filamentos.ihome.dev.br"><b>Spoolman</b><span>Rolos, preços e posições</span></a>
+    <a href="https://estoque.ihome.dev.br"><b>InvenTree</b><span>Insumos e produtos</span></a>
+    <a href="https://modelos.ihome.dev.br"><b>Manyfold</b><span>Modelos 3D</span></a>
+    <a href="https://calculadora.ihome.dev.br"><b>Calculadora</b><span>Preço e orçamento</span></a>
+  </div></nav>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

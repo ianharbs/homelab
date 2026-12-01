@@ -2,6 +2,8 @@
 # Baseado no compose oficial (contrib/container). Segredos e config em ${CONFIG_PATH}/inventree/inventree.env
 # (só no servidor, chmod 600): INVENTREE_DB_PASSWORD, INVENTREE_ADMIN_*, INVENTREE_SITE_URL.
 # Web em :8090 (Caddy serve /static e /media e faz proxy para o gunicorn).
+# Na instalação e depois de trocar a imagem: docker exec inventree-server sh -c "cd /home/inventree && invoke static"
+# (sem isso a tela dá INVE-E1: o AUTO_UPDATE não copia os arquivos da interface).
 networks:
   print3d_net:
     external: true

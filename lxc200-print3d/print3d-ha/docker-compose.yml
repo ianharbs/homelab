@@ -1,0 +1,38 @@
+# Lê o FarolPrint (conta Operador) e publica no MQTT do Home Assistant o que a integração dele não
+# envia: ACE (umidade, secagem), material dos rolos, custos e última impressão. NÃO manda comandos à impressora.
+# Escreve no Spoolman só o Local dos rolos (segue a associação do FarolPrint, app/posicoes.py) e, no FarolPrint, só o preço do kWh (CELESC B1 com tributos e bandeira; ANEEL + CELESC a cada 6 h, ver app/tarifa.py).
+# ICMS_PCT: 17 = residencial acima de 150 kWh/mês (12 até 150).
+# Os estados não são retidos e expiram em 10 min: se isto parar, o HA mostra "indisponível" e a secagem não começa.
+# Segredos em ${CONFIG_PATH}/print3d-ha/secrets.env (600, dono uid 1000): FAROL_EMAIL, FAROL_PASSWORD, MQTT_USER, MQTT_PASSWORD.
+networks:
+  print3d_net:
+    external: true
+
+services:
+  print3d-ha:
+    image: python:3.12-alpine
+    container_name: print3d-ha
+    user: "1000:1000"
+    working_dir: /app
+    command: python -u main.py
+    read_only: true
+    environment:
+      - TZ=${TZ}
+      - FAROL_URL=http://192.168.10.200:7100
+      - MQTT_HOST=192.168.10.60
+      - SPOOLMAN_URL=http://spoolman:8000
+      - ICMS_PCT=17
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./app:/app:ro
+      - ${CONFIG_PATH}/print3d-ha/secrets.env:/run/secrets.env:ro
+      - ${CONFIG_PATH}/print3d-portal/dados:/saida   # arquivos lidos pela página (print3d-portal)
+    networks:
+      - print3d_net
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    restart: unless-stopped

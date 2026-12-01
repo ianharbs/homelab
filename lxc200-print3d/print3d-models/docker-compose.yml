@@ -18,5 +18,8 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=${TZ}
+      # pede login; o cadastro público continua desligado
+      - MULTIUSER=enabled
+      - MIN_PASSWORD_SCORE=1
     networks:
       - print3d_net

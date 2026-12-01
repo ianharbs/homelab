@@ -1,0 +1,31 @@
+# Página de acompanhamento (trabalho.ihome.dev.br): nginx só com arquivos, sem senhas, tokens ou controles.
+# A senha fica no NPM (lista de acesso "Trabalho"); o nginx só aceita conexões vindas do NPM (192.168.10.10).
+# Dados gravados por print3d-ha (/dados) e print3d-agents (/pedidos), montados só para leitura.
+networks:
+  portal_net:
+
+services:
+  print3d-portal:
+    image: nginx:alpine
+    container_name: print3d-portal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+      - /tmp
+    ports:
+      - "192.168.10.200:8096:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${CONFIG_PATH}/print3d-portal/dados:/srv/dados:ro
+      - ${CONFIG_PATH}/print3d-agents/portal:/srv/pedidos:ro
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    networks:
+      - portal_net

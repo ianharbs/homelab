@@ -91,8 +91,18 @@ pve3 · 192.168.10.4 · Xeon E5-2680 v4 · 32 GB · sem GPU
   │    ├── monitor-server     → grafana, loki, prometheus, blackbox, pve-exporter, scrutiny (+ influxdb)
   │    └── stack-agents       → cadvisor, docker-socket-proxy, promtail, speedtest-exporter
   │
-  └── vm106 · Home Assistant OS · 192.168.10.60
-       └── Home Assistant
+  ├── vm106 · Home Assistant OS · 192.168.10.60
+  │    └── Home Assistant
+  │
+  └── lxc200 · srv-print3d · 192.168.10.200
+       ├── print3d-agents     → print3d-agents (agentes no Telegram: curadoria, custo, anúncios, estoque, pedidos)
+       ├── print3d-calc       → print3d-calc (calculadora de preço/orçamento)
+       ├── print3d-filament   → spoolman
+       ├── print3d-inventory  → inventree (server, worker, db, cache, proxy)
+       ├── print3d-ha         → print3d-ha (FarolPrint → MQTT/HA, tarifa CELESC, local dos rolos)
+       ├── print3d-models     → manyfold
+       ├── print3d-portal     → print3d-portal (página trabalho.ihome.dev.br)
+       └── print3d-printer    → farolprint (ponte da Kobra X)
 ```
 
 
