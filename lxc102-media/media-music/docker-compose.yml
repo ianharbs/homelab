@@ -70,8 +70,11 @@ services:
       - Subsonic__FolderTemplate={artist}/{album} ({year})/{track}. {title}
       - Deezer__Arl=${DEEZER_ARL}
       - Deezer__Quality=FLAC
+      # playlists de descoberta (DiscoveryPlaylistsController.cs) geradas pelo serviço descobertas
+      - DISCOVERY_PLAYLISTS_DIR=/discovery
     volumes:
       - ${DATA_PATH}/data/music:/music
+      - ${CONFIG_PATH}/descobertas:/discovery:ro
 
   audiomuse-redis:
     image: redis:7-alpine
@@ -192,6 +195,27 @@ services:
     command: >
       sh -c "pip install -q --user --disable-pip-version-check mutagen==1.47.0 &&
              while true; do python /app/lyrics.py; sleep 86400; done"
+    restart: unless-stopped
+
+  # Descobertas: "Descobertas da semana" (artistas novos) e "Lançamentos dos seus artistas", a partir das
+  # recomendações do DroppedNeedle, com faixas do Deezer. O octo-fiesta mostra as playlists e toca por
+  # streaming; só o que for favoritado (★) é baixado. Refaz quando o DN recalcula o pool ou a cada 7 dias.
+  # Os bancos do DN e do Navidrome são abertos só leitura (mode=ro); montados rw por causa do WAL.
+  descobertas:
+    image: python:3.12-alpine
+    container_name: descobertas
+    user: "${PUID}:${PGID}"
+    environment:
+      - TZ=${TZ}
+      - DN_DB=/dn/library.db
+      - ND_DB=/navidrome/navidrome.db
+      - OUT_DIR=/out
+    volumes:
+      - ./descobertas/descobertas.py:/app/descobertas.py:ro
+      - ${CONFIG_PATH}/droppedneedle/cache:/dn
+      - ${CONFIG_PATH}/navidrome:/navidrome
+      - ${CONFIG_PATH}/descobertas:/out
+    command: python -u /app/descobertas.py
     restart: unless-stopped
 
   # Rewind: retrospectiva estilo "Wrapped" (por ano ou de sempre) lida do histórico de reproduções
