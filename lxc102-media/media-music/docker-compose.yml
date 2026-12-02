@@ -197,8 +197,12 @@ services:
   # Rewind: retrospectiva estilo "Wrapped" (por ano ou de sempre) lida do histórico de reproduções
   # (tabela scrobbles) do navidrome.db, só leitura. Login com a conta do Navidrome; cada um vê o seu.
   # Roda como root: a imagem deixa /app/dist/web legível só pelo root.
+  # Build local (rewind/Dockerfile): horários no fuso do TZ em vez de UTC. Como o octo-fiesta, não é
+  # atualizado pelo update das 04:00; para pegar versão nova do upstream: build --pull.
   rewind:
-    image: bernardogiordano/rewind:latest
+    build: ./rewind
+    image: homelab/rewind:patched
+    pull_policy: build
     container_name: rewind
     ports:
       - 42000:4000
