@@ -24,7 +24,7 @@ services:
       - ND_LYRICSPRIORITY=.lrc,navidrome-musixmatch-plugin,.txt,embedded,nd-lyrics
       - ND_PLUGINS_ENABLED=true
       - ND_PLUGINS_AUTORELOAD=true
-      - ND_AGENTS=audiomuseai,lastfm,deezer,apple-music
+      - ND_AGENTS=lastfm,deezer,apple-music
       - ND_DEVARTISTINFOTIMETOLIVE=1s
       # uma pasta = um álbum: o DroppedNeedle às vezes casa faixas da mesma pasta com edições
       # diferentes no MusicBrainz e o padrão (musicbrainz_albumid|...) dividia o álbum em 2-3
@@ -75,64 +75,6 @@ services:
     volumes:
       - ${DATA_PATH}/data/music:/music
       - ${CONFIG_PATH}/descobertas:/discovery:ro
-
-  audiomuse-redis:
-    image: redis:7-alpine
-    container_name: audiomuse-redis
-    networks:
-      - media_net
-    volumes:
-      - ${CONFIG_PATH}/audiomuse/redis-data:/data
-    restart: unless-stopped
-
-  audiomuse-ai-flask:
-    image: ghcr.io/neptunehub/audiomuse-ai:latest
-    container_name: audiomuse-ai-flask-app
-    networks:
-      - media_net
-    ports:
-      - 8020:8000   
-    environment:
-      - SERVICE_TYPE=flask
-      - TZ=${TZ}
-      - POSTGRES_HOST=192.168.10.30
-      - POSTGRES_PORT=5432
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=audiomuse
-      - REDIS_URL=redis://audiomuse-redis:6379/0
-      - TEMP_DIR=/app/temp_audio
-    volumes:
-      - ${CONFIG_PATH}/audiomuse/temp-flask:/app/temp_audio
-      - ${CONFIG_PATH}/audiomuse/plugins:/app/plugins
-    depends_on:
-      - audiomuse-redis
-    restart: unless-stopped
-
-  audiomuse-ai-worker:
-    image: ghcr.io/neptunehub/audiomuse-ai:latest
-    container_name: audiomuse-ai-worker-instance
-    networks:
-      - media_net
-    environment:
-      - SERVICE_TYPE=worker
-      - TZ=${TZ}
-      - POSTGRES_HOST=192.168.10.30
-      - POSTGRES_PORT=5432
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=audiomuse
-      - REDIS_URL=redis://audiomuse-redis:6379/0
-      - TEMP_DIR=/app/temp_audio
-    volumes:
-      - ${CONFIG_PATH}/audiomuse/temp-worker:/app/temp_audio
-      - ${CONFIG_PATH}/audiomuse/plugins:/app/plugins
-    depends_on:
-      - audiomuse-redis
-    restart: unless-stopped
-    # a análise noturna chegou a 3,4 GB e, junto com o vazamento do torrent-indexer,
-    # estourou os 20 GB do CT 102 em 20/11/2026 (thrashing travou backup e replicação)
-    mem_limit: 4g
 
   droppedneedle:
     image: ghcr.io/droppedneedle/droppedneedle:latest
