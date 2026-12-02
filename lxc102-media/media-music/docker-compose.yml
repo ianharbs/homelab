@@ -24,7 +24,8 @@ services:
       - ND_LYRICSPRIORITY=.lrc,navidrome-musixmatch-plugin,.txt,embedded,nd-lyrics
       - ND_PLUGINS_ENABLED=true
       - ND_PLUGINS_AUTORELOAD=true
-      - ND_AGENTS=lastfm,deezer,apple-music
+      # lastfm saiu em 02/12/2026: a API do Last.fm passou a exigir conta Pro (erro 33 em todo pedido)
+      - ND_AGENTS=deezer,apple-music
       - ND_DEVARTISTINFOTIMETOLIVE=1s
       # uma pasta = um álbum: o DroppedNeedle às vezes casa faixas da mesma pasta com edições
       # diferentes no MusicBrainz e o padrão (musicbrainz_albumid|...) dividia o álbum em 2-3
