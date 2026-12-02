@@ -1,0 +1,7 @@
+[Unit]
+Description=DroppedNeedle: análise de som (%i)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dn-som.py %i

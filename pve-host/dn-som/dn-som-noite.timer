@@ -1,0 +1,9 @@
+[Unit]
+Description=Liga a análise de som do DroppedNeedle às 01:00
+
+[Timer]
+OnCalendar=*-*-* 01:00:00
+Unit=dn-som@noite.service
+
+[Install]
+WantedBy=timers.target
