@@ -85,11 +85,15 @@ services:
       - PGID=${PGID}
       - SECRET_KEY=${JWT_SECRET}
       - SLSKD_DOWNLOADS_PATH=/slskd-downloads
+      # NPM: sem isto o DN ignora o X-Forwarded-For e todos os clientes externos dividem o mesmo limite
+      - TRUSTED_PROXY_IPS=192.168.10.10
     volumes:
       - ${CONFIG_PATH}/droppedneedle/config:/app/config
       - ${CONFIG_PATH}/droppedneedle/cache:/app/cache
       - ${CONFIG_PATH}/droppedneedle/plugins:/app/plugins
-      - ${DATA_PATH}/data/downloads/completos:/slskd-downloads:rw
+      # pasta só do slskd (slskd.yml directories.downloads = /data/downloads/slskd). Em downloads/completos,
+      # dividida com SAB/torrents (1200+ itens), o DN estourava o limite de busca e nunca achava o arquivo.
+      - ${DATA_PATH}/data/downloads/slskd:/slskd-downloads:rw
       - ${DATA_PATH}/data:/data
       - ${DATA_PATH}/data/music:/music
     ports:
