@@ -193,3 +193,24 @@ services:
       sh -c "pip install -q --user --disable-pip-version-check mutagen==1.47.0 &&
              while true; do python /app/lyrics.py; sleep 86400; done"
     restart: unless-stopped
+
+  # Rewind: retrospectiva estilo "Wrapped" (por ano ou de sempre) lida do histórico de reproduções
+  # (tabela scrobbles) do navidrome.db, só leitura. Login com a conta do Navidrome; cada um vê o seu.
+  # Roda como root: a imagem deixa /app/dist/web legível só pelo root.
+  rewind:
+    image: bernardogiordano/rewind:latest
+    container_name: rewind
+    ports:
+      - 42000:4000
+    environment:
+      - TZ=${TZ}
+      - PORT=4000
+      - NAVIDROME_URL=http://navidrome:4533
+      - DB_PATH=/data/navidrome.db
+    volumes:
+      - ${CONFIG_PATH}/navidrome:/data:ro
+    networks:
+      - media_net
+    depends_on:
+      - navidrome
+    restart: unless-stopped
