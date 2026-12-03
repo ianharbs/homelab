@@ -1,5 +1,5 @@
 [Unit]
-Description=telegram-agent: Claude Code pelo tópico Homelab do Telegram
+Description=telegram-agent (nome histórico): Claude Code pelo grupo Homelab do WhatsApp
 After=network-online.target
 Wants=network-online.target
 

@@ -1,4 +1,4 @@
-"""Hook PreToolUse do telegram-agent: o que muda alguma coisa pede ✅ no Telegram antes de rodar.
+"""Hook PreToolUse do telegram-agent: o que muda alguma coisa pede "sim" do Ian no WhatsApp antes de rodar.
 
 Só age quando TG_AGENT_JOB está no ambiente (sessões abertas pelo agent.py); nas sessões do
 terminal não faz nada. A detecção é heurística, por padrões no comando: o que não bate passa
@@ -62,7 +62,7 @@ def classify(tool, inp):
 
 
 def describe(tool, inp):
-    """Frase curta para a pergunta no Telegram (o comando em si só aparece em "Ver comando")."""
+    """Frase curta para a pergunta no WhatsApp (o comando em si só aparece em "Ver comando")."""
     if tool == "Bash":
         return inp.get("description", "")
     path = inp.get("file_path") or inp.get("notebook_path") or "?"
@@ -88,13 +88,13 @@ def main():
         with urllib.request.urlopen(req, timeout=900) as r:
             ok = json.load(r).get("ok")
     except Exception as e:
-        print(f"Não consegui pedir confirmação ao Ian no Telegram ({e}); não rode isso.", file=sys.stderr)
+        print(f"Não consegui pedir confirmação ao Ian no WhatsApp ({e}); não rode isso.", file=sys.stderr)
         return 2
     if ok:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
-                                                 "permissionDecisionReason": "Ian autorizou no Telegram"}}))
+                                                 "permissionDecisionReason": "Ian autorizou no WhatsApp"}}))
         return 0
-    print("O Ian NÃO autorizou isso no Telegram (negou ou não respondeu). Não tente de outro jeito; "
+    print("O Ian NÃO autorizou isso no WhatsApp (negou ou não respondeu). Não tente de outro jeito; "
           "diga o que ia fazer e pare.", file=sys.stderr)
     return 2
 
