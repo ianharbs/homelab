@@ -1,6 +1,6 @@
 """Cadastro com aprovação para o Jellyfin (video.ihome.dev.br/cadastro).
 
-Fluxo: visitante pede acesso -> DM no Telegram para o admin com Aprovar/Rejeitar (links assinados) ->
+Fluxo: visitante pede acesso -> grupo "✅ Aprovações" do WhatsApp (midia-notify) com Aprovar/Rejeitar (links assinados) ->
 aprovado: convite de uso único no Wizarr, enviado por e-mail (Resend) e mostrado na página de status -> visitante cria a conta
 no Wizarr -> este serviço aplica as permissões fixas no Jellyfin e avisa o admin.
 
@@ -29,10 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 E = os.environ.get
 PUBLIC_URL = E("PUBLIC_URL", "").rstrip("/")
 SECRET = E("APP_SECRET", "").encode()
-TG_TOKEN = E("TG_TOKEN", "")
-TG_ADMIN = E("TG_ADMIN_CHAT", "")
-# Desde 25/11/2026 os pedidos vão para o grupo "✅ Aprovações" do WhatsApp (midia-notify no CT 102, porta 8095,
-# token próprio). Com WA_NOTIFY_URL definido o Telegram não é usado; vazio = volta ao Telegram.
+# Avisos ao admin: grupo "✅ Aprovações" do WhatsApp (midia-notify no CT 102, porta 8095, token próprio).
 WA_NOTIFY_URL = E("WA_NOTIFY_URL", "")
 WIZARR_URL = E("WIZARR_URL", "http://wizarr:5690").rstrip("/")
 WIZARR_KEY = E("WIZARR_API_KEY", "")
@@ -79,7 +76,7 @@ def init_db():
                 convite_codigo TEXT,
                 convite_url TEXT,
                 convite_expira TEXT,
-                tg_msg INTEGER,
+                tg_msg INTEGER,                              -- antigo (Telegram), sem uso
                 jf_usuario TEXT
             );
             CREATE TABLE IF NOT EXISTS ajustados (jf_id TEXT PRIMARY KEY, nome TEXT, quando TEXT);
@@ -91,6 +88,9 @@ def init_db():
             con.execute("ALTER TABLE pedidos ADD COLUMN email_status TEXT")
         if "telefone" not in cols:  # WhatsApp (desde 28/11/2026): convite da Comunidade iHome quando a conta é criada
             con.execute("ALTER TABLE pedidos ADD COLUMN telefone TEXT")
+        if "avisado" not in cols:  # pedido novo já chegou ao admin? (senão o loop de fundo reenvia)
+            con.execute("ALTER TABLE pedidos ADD COLUMN avisado INTEGER")
+            con.execute("UPDATE pedidos SET avisado=1")
 
 
 def http_json(method, url, body=None, headers=None, timeout=20):
@@ -108,16 +108,6 @@ def jf(method, path, body=None):
 
 def wizarr(method, path, body=None):
     return http_json(method, WIZARR_URL + "/api" + path, body, {"X-API-Key": WIZARR_KEY})
-
-
-def tg(method, payload):
-    if not TG_TOKEN or not TG_ADMIN:
-        return None
-    try:
-        return http_json("POST", f"https://api.telegram.org/bot{TG_TOKEN}/{method}", payload)
-    except Exception as e:  # noqa: BLE001
-        log.warning("telegram %s: %s", method, e)
-        return None
 
 
 def sign(pid, acao):
@@ -178,12 +168,14 @@ def mail_convite(p):
     return send_mail(p["email"], "Seu acesso foi aprovado 🎬", mail_layout("Acesso aprovado!", corpo, "Criar minha conta", p["convite_url"]), texto)
 
 
+SEM_VAGA = ("Obrigado pelo interesse! No momento não temos vaga disponível. "
+            "Tente fazer o cadastro novamente na semana que vem.")
+
+
 def mail_rejeicao(p):
     primeiro = p["nome"].split()[0]
-    msg = ("Obrigado pelo interesse! No momento não temos vaga disponível. "
-           "Tente fazer o cadastro novamente na semana que vem.")
-    corpo = f"Oi, {html.escape(primeiro)}. {msg}"
-    texto = f"Oi, {primeiro}. {msg}\n\n{PUBLIC_URL}/cadastro\n"
+    corpo = f"Oi, {html.escape(primeiro)}. {SEM_VAGA}"
+    texto = f"Oi, {primeiro}. {SEM_VAGA}\n\n{PUBLIC_URL}/cadastro\n"
     return send_mail(p["email"], "Sobre seu pedido de acesso",
                      mail_layout("Sem vagas no momento", corpo, "Pedir de novo", f"{PUBLIC_URL}/cadastro"), texto)
 
@@ -194,28 +186,17 @@ def set_email_status(pid, st):
             con.execute("UPDATE pedidos SET email_status=? WHERE id=?", (st, pid))
 
 
-# ----------------------------------------------------------------------------- telegram
-def tg_text(p):
-    linhas = [
-        "🎬 <b>Pedido de acesso ao Jellyfin</b>",
-        f"<b>Nome:</b> {html.escape(p['nome'])}",
-    ]
-    if p["email"]:
-        linhas.append(f"<b>E-mail:</b> {html.escape(p['email'])}")
-    if p["telefone"]:
-        linhas.append(f"<b>WhatsApp:</b> {html.escape(fmt_tel(p['telefone']))}")
-    if p["recado"]:
-        linhas.append(f"<b>Recado:</b> {html.escape(p['recado'])}")
-    linhas.append(f"<i>#{p['id']} · {fmt(p['criado'])} · IP {html.escape(p['ip'] or '?')}</i>")
-    st = {
-        "aprovado": "\n✅ <b>Aprovado</b> — convite enviado para a página do pedido.",
-        "rejeitado": "\n❌ <b>Rejeitado</b>.",
-        "concluido": f"\n🎉 <b>Conta criada</b>: {html.escape(p['jf_usuario'] or '')}",
-    }.get(p["status"], "")
-    em = p["email_status"] if "email_status" in p.keys() else None
-    if em:
-        st += "\n📧 e-mail enviado" if em == "enviado" else f"\n⚠️ e-mail falhou: {html.escape(em[:120])}"
-    return "\n".join(linhas) + st
+# ----------------------------------------------------------------------------- avisos ao admin
+# Pelo midia-notify (WhatsApp). Pedido novo que não chegou fica com avisado vazio e é reenviado (loop_fundo).
+def _linha_email(p):
+    em = p["email_status"]
+    if not em:
+        return ""
+    return "\n📧 e-mail enviado" if em == "enviado" else f"\n⚠️ e-mail falhou: {html.escape(em[:120])}"
+
+
+def admin_url(pid, acao):
+    return f"{PUBLIC_URL}/cadastro/admin/{pid}?a={acao}&s={sign(pid, acao)}"
 
 
 def wa_post(body):
@@ -239,43 +220,42 @@ def wa_status_text(p):
         t = f"🎉 <b>{nome}</b> criou a conta <b>{html.escape(p['jf_usuario'] or '')}</b> no Jellyfin."
     else:
         return ""
-    em = p["email_status"] if "email_status" in p.keys() else None
-    if em and p["status"] != "concluido":
-        t += "\n📧 e-mail enviado" if em == "enviado" else f"\n⚠️ e-mail falhou: {html.escape(em[:120])}"
-    return t
+    return t if p["status"] == "concluido" else t + _linha_email(p)
 
 
-def tg_send_pedido(p):
-    base = f"{PUBLIC_URL}/cadastro/admin/{p['id']}"
-    if WA_NOTIFY_URL and wa_post({
+def avisar_pedido(p):
+    """Pedido novo -> admin, com os links assinados de aprovar/rejeitar. Falhou: o loop de fundo tenta de novo."""
+    if wa_post({
             "evento": "pedido", "id": p["id"], "nome": p["nome"], "email": p["email"], "recado": p["recado"],
             "telefone": fmt_tel(p["telefone"]),
             "ip": p["ip"], "criado": fmt(p["criado"]),
-            "aprovar_url": f"{base}?a=aprovar&s={sign(p['id'], 'aprovar')}",
-            "rejeitar_url": f"{base}?a=rejeitar&s={sign(p['id'], 'rejeitar')}"}):
-        return
-    kb = {"inline_keyboard": [[
-        {"text": "✅ Aprovar", "url": f"{base}?a=aprovar&s={sign(p['id'], 'aprovar')}"},
-        {"text": "❌ Rejeitar", "url": f"{base}?a=rejeitar&s={sign(p['id'], 'rejeitar')}"},
-    ]]}
-    r = tg("sendMessage", {"chat_id": TG_ADMIN, "text": tg_text(p), "parse_mode": "HTML",
-                           "reply_markup": kb, "disable_web_page_preview": True})
-    if r and r.get("ok"):
+            "aprovar_url": admin_url(p["id"], "aprovar"), "rejeitar_url": admin_url(p["id"], "rejeitar")}):
         with db_lock, db() as con:
-            con.execute("UPDATE pedidos SET tg_msg=? WHERE id=?", (r["result"]["message_id"], p["id"]))
+            con.execute("UPDATE pedidos SET avisado=1 WHERE id=?", (p["id"],))
 
 
-def tg_update(pid):
+def reavisar_pedidos():
+    """Pedidos pendentes cujo aviso não chegou (midia-notify fora do ar): manda de novo."""
+    with db() as con:
+        faltam = con.execute("SELECT * FROM pedidos WHERE status='pendente' AND avisado IS NULL").fetchall()
+    for p in faltam:
+        log.info("reenviando aviso do pedido #%s", p["id"])
+        avisar_pedido(p)
+
+
+def avisar_status(pid):
+    """Pedido mudou de status (aprovado/rejeitado/concluído) -> admin."""
     p = get_pedido(id=pid)
-    if p and WA_NOTIFY_URL:
-        t = wa_status_text(p)
-        if t:
-            wa_post({"evento": "status", "id": pid, "texto": t})
-        if not p["tg_msg"]:
-            return
-    if p and p["tg_msg"]:
-        tg("editMessageText", {"chat_id": TG_ADMIN, "message_id": p["tg_msg"], "text": tg_text(p),
-                               "parse_mode": "HTML", "disable_web_page_preview": True})
+    t = p and wa_status_text(p)
+    if t:
+        wa_post({"evento": "status", "id": pid, "texto": t})
+
+
+def avisar_conta(p, nome):
+    """Convite usado: conta criada no Jellyfin."""
+    avisar_status(p["id"])
+    if p["telefone"]:  # midia-notify cadastra o telefone e manda o link da Comunidade no privado
+        wa_post({"evento": "conta", "id": p["id"], "usuario": nome, "nome": p["nome"], "telefone": p["telefone"]})
 
 
 # ----------------------------------------------------------------------------- domínio
@@ -360,7 +340,7 @@ def criar_pedido(nome, email, recado, ip, telefone=None):
         return get_pedido(id=dup["id"])
     p = get_pedido(id=pid)
     log.info("pedido #%s de %s (%s)", pid, nome, ip)
-    tg_send_pedido(p)
+    avisar_pedido(p)
     return p
 
 
@@ -399,7 +379,7 @@ def aprovar(pid):
                     (now(), inv["code"], url, inv.get("expires") or "", pid))
     log.info("pedido #%s aprovado, convite %s", pid, inv["code"])
     set_email_status(pid, mail_convite(get_pedido(id=pid)))
-    tg_update(pid)
+    avisar_status(pid)
     return get_pedido(id=pid)
 
 
@@ -412,7 +392,7 @@ def rejeitar(pid):
     log.info("pedido #%s rejeitado", pid)
     if MAIL_ON_REJECT:
         set_email_status(pid, mail_rejeicao(get_pedido(id=pid)))
-    tg_update(pid)
+    avisar_status(pid)
     return get_pedido(id=pid)
 
 
@@ -505,12 +485,7 @@ def sincronizar_cadastros():
                 con.execute("INSERT OR REPLACE INTO ajustados VALUES (?,?,?)", (u["Id"], u["Name"], now()))
         with db_lock, db() as con:
             con.execute("UPDATE pedidos SET status='concluido', jf_usuario=? WHERE id=?", (nome, p["id"]))
-        tg_update(p["id"])
-        if WA_NOTIFY_URL and p["telefone"]:  # midia-notify cadastra o telefone e manda o link da Comunidade no privado
-            wa_post({"evento": "conta", "id": p["id"], "usuario": nome, "nome": p["nome"], "telefone": p["telefone"]})
-        if not WA_NOTIFY_URL:  # no WhatsApp o tg_update já avisou a conta criada
-            tg("sendMessage", {"chat_id": TG_ADMIN, "parse_mode": "HTML",
-                               "text": f"🎉 <b>{html.escape(p['nome'])}</b> criou a conta <b>{html.escape(nome)}</b> no Jellyfin."})
+        avisar_conta(p, nome)
 
 
 def guardiao_prioridade():
@@ -588,6 +563,8 @@ def loop_fundo():
                 guardiao_prioridade()
             if tick % 4 == 0 and WIZARR_KEY and JF_KEY:
                 sincronizar_cadastros()
+            if tick % 4 == 0:
+                reavisar_pedidos()
         except Exception as e:  # noqa: BLE001
             log.warning("tarefa de fundo: %s", e)
         tick += 1
@@ -756,25 +733,31 @@ placeholder="(47) 99999-9999" value="{html.escape(telefone)}"></div>
 </div></div>""", compacto=False, stats=True)
 
 
+def aviso_wa(texto_html):
+    return f'<div class="aviso">{WA_ICON.replace("<svg ", "<svg width=22 height=22 style=flex:none ")}<span>{texto_html}</span></div>'
+
+
+def nao_encontrado(titulo):
+    return page("Não encontrado", card(f"<h1>{titulo}</h1>"))
+
+
 def status_page(p):
     link = f"{PUBLIC_URL}/cadastro/s/{p['token']}"
     guarde = f'<p class="small">Guarde este endereço para acompanhar:<br><a href="{link}" style="word-break:break-all">{link}</a></p>'
-    tel = p["telefone"] if "telefone" in p.keys() else None
-    wa = (f'<div class="aviso">{WA_ICON.replace("<svg ", "<svg width=22 height=22 style=flex:none ")}<span>Quando sua conta for criada, '
-          f'o convite do grupo do iHome no WhatsApp vai para <b>{html.escape(fmt_tel(tel))}</b>.</span></div>') if tel else ""
+    tel = p["telefone"]
+    wa = aviso_wa(f"Quando sua conta for criada, o convite do grupo do iHome no WhatsApp vai para <b>{html.escape(fmt_tel(tel))}</b>.") if tel else ""
     if p["status"] == "pendente":
         return page("Pedido enviado", card(f"""<span class="badge pend">Aguardando aprovação</span>
 <h1>Pedido enviado, {html.escape(p['nome'].split()[0])}!</h1>
 <p>Assim que for aprovado, você recebe o convite por e-mail (confira o spam) e esta página também mostra o botão para criar sua conta. Ela se atualiza sozinha.</p>{wa}{guarde}"""), refresh=30)
     if p["status"] == "rejeitado":
-        return page("Sem vagas no momento", card('<span class="badge no">Sem vagas</span><h1>Sem vagas no momento</h1><p>Obrigado pelo interesse! No momento não temos vaga disponível. Tente fazer o cadastro novamente na semana que vem.</p>'))
+        return page("Sem vagas no momento", card('<span class="badge no">Sem vagas</span><h1>Sem vagas no momento</h1><p>' + SEM_VAGA + '</p>'))
     if p["status"] == "aprovado":
         return page("Pedido aprovado", card(f"""<span class="badge ok">Aprovado</span>
 <h1>Pode criar sua conta!</h1>
 <p>Use o botão abaixo para escolher usuário e senha (o mesmo link foi para o seu e-mail). O convite vale por {INVITE_DAYS} dias e só pode ser usado uma vez.</p>
 <a class="btn" href="{html.escape(p['convite_url'])}">Criar minha conta</a>{wa}{guarde}"""))
-    wa_ok = (f'<div class="aviso">{WA_ICON.replace("<svg ", "<svg width=22 height=22 style=flex:none ")}<span>O convite do grupo do iHome '
-             f'no WhatsApp foi enviado para <b>{html.escape(fmt_tel(tel))}</b>.</span></div>') if tel else ""
+    wa_ok = aviso_wa(f"O convite do grupo do iHome no WhatsApp foi enviado para <b>{html.escape(fmt_tel(tel))}</b>.") if tel else ""
     return page("Conta criada", card(f"""<span class="badge ok">Conta criada</span>
 <h1>Tudo pronto!</h1>
 <p>Entre em <a href="{PUBLIC_URL}/">{PUBLIC_URL.replace('https://', '')}</a> com o usuário
@@ -843,6 +826,17 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         return u.path.rstrip("/") or "/", q
 
+    def admin(self, path, q):
+        """(id, ação, assinatura) de /cadastro/admin/<id>?a=…&s=… com assinatura válida; None se não é essa rota;
+        False se a assinatura/ação não vale."""
+        m = re.fullmatch(r"/cadastro/admin/(\d+)", path)
+        if not m:
+            return None
+        pid, acao, s = int(m.group(1)), q.get("a", ""), q.get("s", "")
+        if acao not in ("aprovar", "rejeitar") or not hmac.compare_digest(s, sign(pid, acao)):
+            return False
+        return pid, acao, s
+
     def do_GET(self):
         path, q = self.route()
         if path == "/cadastro/health":
@@ -855,15 +849,14 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/cadastro/s/([A-Za-z0-9_-]{20,64})", path)
         if m:
             p = get_pedido(token=m.group(1))
-            return self.send(200, status_page(p)) if p else self.send(404, page("Não encontrado", card("<h1>Pedido não encontrado</h1>")))
-        m = re.fullmatch(r"/cadastro/admin/(\d+)", path)
-        if m:
-            pid, acao, s = int(m.group(1)), q.get("a", ""), q.get("s", "")
-            p = get_pedido(id=pid)
-            if not p or acao not in ("aprovar", "rejeitar") or not hmac.compare_digest(s, sign(pid, acao)):
-                return self.send(404, page("Não encontrado", card("<h1>Link inválido</h1>")))
-            return self.send(200, admin_page(p, acao, s))
-        self.send(404, page("Não encontrado", card("<h1>Página não encontrada</h1>")))
+            return self.send(200, status_page(p)) if p else self.send(404, nao_encontrado("Pedido não encontrado"))
+        adm = self.admin(path, q)
+        if adm is not None:
+            p = adm and get_pedido(id=adm[0])
+            if not p:
+                return self.send(404, nao_encontrado("Link inválido"))
+            return self.send(200, admin_page(p, adm[1], adm[2]))
+        self.send(404, nao_encontrado("Página não encontrada"))
 
     def do_POST(self):
         path, q = self.route()
@@ -890,26 +883,26 @@ class H(BaseHTTPRequestHandler):
             except Bloqueado as e:
                 return self.send(429, form_page(str(e), *volta))
             return self.redirect(f"/cadastro/s/{p['token']}")
-        m = re.fullmatch(r"/cadastro/admin/(\d+)", path)
-        if m:
-            pid, acao, s = int(m.group(1)), q.get("a", ""), q.get("s", "")
-            if acao not in ("aprovar", "rejeitar") or not hmac.compare_digest(s, sign(pid, acao)):
-                return self.send(404, page("Não encontrado", card("<h1>Link inválido</h1>")))
+        adm = self.admin(path, q)
+        if adm is not None:
+            if not adm:
+                return self.send(404, nao_encontrado("Link inválido"))
+            pid, acao, _ = adm
             try:
                 p = aprovar(pid) if acao == "aprovar" else rejeitar(pid)
             except Exception as e:  # noqa: BLE001
                 log.exception("decisão #%s", pid)
                 return self.send(500, page("Erro", card(f"<h1>Erro</h1><p>{html.escape(str(e))}</p>")))
             if not p:
-                return self.send(404, page("Não encontrado", card("<h1>Pedido não encontrado</h1>")))
+                return self.send(404, nao_encontrado("Pedido não encontrado"))
             msg = "Aprovado ✅ — o convite já aparece na página do pedido." if p["status"] == "aprovado" else f"Pedido {p['status']}."
             return self.send(200, page("Feito", card(f"<h1>{msg}</h1><p>Pode fechar esta página.</p>")))
-        self.send(404, page("Não encontrado", card("<h1>Página não encontrada</h1>")))
+        self.send(404, nao_encontrado("Página não encontrada"))
 
 
 def main():
-    if not SECRET:
-        raise SystemExit("APP_SECRET não definido")
+    if not SECRET or not WA_NOTIFY_URL:
+        raise SystemExit("APP_SECRET ou WA_NOTIFY_URL não definido")
     init_db()
     threading.Thread(target=loop_fundo, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", 8080), H)
