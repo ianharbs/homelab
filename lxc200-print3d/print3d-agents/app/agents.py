@@ -5,9 +5,12 @@ import json
 import os
 import time
 
+from canal import buttons, post
+from common import (LIBRARY, LLM_ON, STATE, VIKUNJA_PUBLIC, brl, config, db, download, esc, http, inventree, kv_get,
+                    kv_set, llm, log, slug, spoolman, spool_price_kg, vk_kanban, vk_link, vk_open_titles, vk_task,
+                    vikunja, VMAP)
 import custo
-from common import (LIBRARY, LLM_ON, E, brl, buttons, config, db, download, esc, http, inventree, kv_get, kv_set,
-                    llm, log, post, slug, spoolman, spool_price_kg, vk_link, vk_open_titles, vk_task, vikunja, VMAP)
+import mercado
 
 PRINTABLES = "https://api.printables.com/graphql/"
 PFILES = "https://media.printables.com/"
@@ -161,6 +164,11 @@ def aprovar_candidato(cid):
     return None
 
 
+def recusar_candidato(cid):
+    with db() as c:
+        c.execute("UPDATE candidates SET status='recusado' WHERE id=?", (cid,))
+
+
 # ================================================================== ANUNCIANTE
 def _cut(t, n):
     """Corta no último espaço antes do limite (nunca no meio da palavra) e tira conectivo solto no fim."""
@@ -176,7 +184,6 @@ def _cut(t, n):
 
 def anunciar(pid=None, texto=None):
     """Rascunho de anúncio p/ Mercado Livre e Shopee (título, descrição, palavras-chave, atributos, fotos)."""
-    cfg = config()
     prod = None
     if pid:
         with db() as c:
@@ -229,8 +236,8 @@ def aprovar_anuncio(did):
         c.execute("UPDATE drafts SET status='aprovado' WHERE id=?", (did,))
         prod = c.execute("SELECT * FROM products WHERE id=?", (d["product_id"],)).fetchone() if d["product_id"] else None
     data = json.loads(d["data"])
-    os.makedirs("/state/anuncios", exist_ok=True)
-    path = f"/state/anuncios/{did:04d}-{slug(data['ml']['titulo'], 40)}.md"
+    os.makedirs(f"{STATE}/anuncios", exist_ok=True)
+    path = f"{STATE}/anuncios/{did:04d}-{slug(data['ml']['titulo'], 40)}.md"
     with open(path, "w") as f:
         f.write(f"# {data['ml']['titulo']}\n\n## Mercado Livre\n{data['ml']['titulo']}\n\n{data['ml']['descricao']}\n\n"
                 f"Atributos: {json.dumps(data['ml'].get('atributos', {}), ensure_ascii=False)}\n\n## Shopee\n"
@@ -247,8 +254,20 @@ def aprovar_anuncio(did):
     with db() as c:
         if prod:
             c.execute("UPDATE products SET status='anunciar', updated=? WHERE id=?", (time.time(), prod["id"]))
-    import mercado
     return mercado.publicar(data, prod)
+
+
+def refazer_anuncio(did):
+    """Marca o rascunho como refeito e devolve (produto, texto) para gerar outro."""
+    with db() as c:
+        d = c.execute("SELECT product_id, data FROM drafts WHERE id=?", (did,)).fetchone()
+        c.execute("UPDATE drafts SET status='refeito' WHERE id=?", (did,))
+    return d["product_id"], json.loads(d["data"]).get("texto")
+
+
+def descartar_anuncio(did):
+    with db() as c:
+        c.execute("UPDATE drafts SET status='descartado' WHERE id=?", (did,))
 
 
 # ================================================================== ESTOQUE
@@ -282,7 +301,7 @@ def estoque(force=False):
     if novas or force:
         post("estoque", (f"📦 <b>{len(novas)} item(ns) novos para comprar</b>\n" + "\n".join(novas[:40]) if novas
                          else "📦 Nada novo para comprar.")
-             + f"\n\nTotal abaixo do mínimo: {len(faltas)} · lista em <a href=\"{E('VIKUNJA_PUBLIC', '')}/projects/{VMAP['projects']['compras']}\">Compras</a>")
+             + f"\n\nTotal abaixo do mínimo: {len(faltas)} · lista em <a href=\"{VIKUNJA_PUBLIC}/projects/{VMAP['projects']['compras']}\">Compras</a>")
 
 
 def snapshot_filamento():
@@ -349,6 +368,22 @@ def relatorio():
         except Exception as e:
             log.warning("gerente IA: %s", e)
     post("relatorios", texto)
+
+
+def resumo_portal():
+    """Pedidos por coluna e compras abertas -> /state/portal/pedidos.json (lido pela página print3d-portal)."""
+    pid = VMAP["projects"]["pedidos"]
+    colunas = []
+    for b in vikunja("GET", f"/projects/{pid}/views/{vk_kanban(pid)}/tasks") or []:
+        itens = [{"titulo": t["title"][:120], "prazo": None if (t.get("due_date") or "0001").startswith("0001") else t["due_date"]}
+                 for t in (b.get("tasks") or []) if not t.get("done")]
+        colunas.append({"nome": b["title"], "total": max(b.get("count") or 0, len(b.get("tasks") or [])), "itens": itens[:8]})
+    pasta = f"{STATE}/portal"
+    os.makedirs(pasta, mode=0o755, exist_ok=True)
+    with open(f"{pasta}/.pedidos.tmp", "w", encoding="utf8") as a:
+        json.dump({"atualizado": int(time.time()), "colunas": colunas, "compras": sorted(vk_open_titles("compras"))[:15]}, a, ensure_ascii=False)
+    os.chmod(f"{pasta}/.pedidos.tmp", 0o644)
+    os.replace(f"{pasta}/.pedidos.tmp", f"{pasta}/pedidos.json")
 
 
 # ================================================================== CHAT (tópico Geral)

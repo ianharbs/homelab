@@ -7,7 +7,8 @@ a publicação automática de anúncio será feita e testada com a conta (catego
 import json
 import time
 
-from common import E, LLM_ON, brl, buttons, db, esc, http, kv_get, kv_set, llm, log, post, vk_task
+from canal import buttons, post
+from common import E, LLM_ON, brl, db, esc, http, kv_get, kv_set, llm, log, vk_task
 
 ML = "https://api.mercadolibre.com"
 

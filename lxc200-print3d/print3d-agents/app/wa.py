@@ -166,6 +166,11 @@ def botao(alvo, escolha):
     return None
 
 
+def limpar_botoes(message_id):
+    """Mensagem já respondida: as opções deixam de valer (não executa 2x)."""
+    kv_set(f"wa_btn_{message_id}", "")
+
+
 def check_sig(raw, sig):
     if not WA_SECRET:
         return False

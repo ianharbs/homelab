@@ -23,12 +23,11 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import agents
+from canal import TG_TOKEN, edit_buttons, forum_id, kind_of_thread, post, reply, tg, tg_file, topic_id
+from common import ALLOWED, LLM_ON, STATE, TOPICS, brl, config, db, esc, kv_get, kv_set, log, save_config
 import custo
 import mercado
 import wa
-from common import (ALLOWED, LLM_ON, STATE, TG_TOKEN, TOPICS, brl, config, db, edit_buttons, esc, forum_id,
-                    kind_of_thread, kv_get, kv_set, log, post, reply, save_config, tg, tg_file, topic_id, vikunja,
-                    vk_open_titles, VMAP)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -55,23 +54,6 @@ JOBS = [  # (nome, dias da semana 0=seg ou None, "HH:MM", função)
 ]
 
 
-def resumo_portal():
-    """Pedidos por coluna e compras abertas -> /state/portal/pedidos.json (lido pela página print3d-portal)."""
-    pid = VMAP["projects"]["pedidos"]
-    view = VMAP["kanban"].get(str(pid)) or VMAP["kanban"].get(pid)
-    colunas = []
-    for b in vikunja("GET", f"/projects/{pid}/views/{view}/tasks") or []:
-        itens = [{"titulo": t["title"][:120], "prazo": None if (t.get("due_date") or "0001").startswith("0001") else t["due_date"]}
-                 for t in (b.get("tasks") or []) if not t.get("done")]
-        colunas.append({"nome": b["title"], "total": max(b.get("count") or 0, len(b.get("tasks") or [])), "itens": itens[:8]})
-    pasta = f"{STATE}/portal"
-    os.makedirs(pasta, mode=0o755, exist_ok=True)
-    with open(f"{pasta}/.pedidos.tmp", "w", encoding="utf8") as a:
-        json.dump({"atualizado": int(time.time()), "colunas": colunas, "compras": sorted(vk_open_titles("compras"))[:15]}, a, ensure_ascii=False)
-    os.chmod(f"{pasta}/.pedidos.tmp", 0o644)
-    os.replace(f"{pasta}/.pedidos.tmp", f"{pasta}/pedidos.json")
-
-
 def scheduler():
     last_ml = last_portal = 0
     while True:
@@ -79,7 +61,7 @@ def scheduler():
         if time.time() - last_portal > 180:
             last_portal = time.time()
             try:
-                resumo_portal()
+                agents.resumo_portal()
             except Exception as e:  # sem aviso no WhatsApp: a página mostra a hora do último resumo
                 log.warning("resumo da página: %s", e)
         for name, days, hhmm, fn in JOBS:
@@ -223,22 +205,18 @@ def on_callback(cb):
     if agent == "cur" and action == "ok":
         bg(run, agents.aprovar_candidato, None, ident, where="aprovar modelo", chat=chat, thread=thread)
     elif agent == "cur" and action == "no":
-        with db() as c:
-            c.execute("UPDATE candidates SET status='recusado' WHERE id=?", (ident,))
+        agents.recusar_candidato(ident)
         edit_buttons(chat, mid, "❌ Recusado — não aparece de novo.")
     elif agent == "anu" and action == "new":
         bg(agents.anunciar, ident, where="anúncio", chat=chat, thread=thread)
     elif agent == "anu" and action == "ok":
         bg(run, agents.aprovar_anuncio, None, ident, where="aprovar anúncio", chat=chat, thread=thread)
     elif agent == "anu" and action == "redo":
-        with db() as c:
-            d = c.execute("SELECT product_id, data FROM drafts WHERE id=?", (ident,)).fetchone()
-            c.execute("UPDATE drafts SET status='refeito' WHERE id=?", (ident,))
+        pid, texto = agents.refazer_anuncio(ident)
         edit_buttons(chat, mid)
-        bg(agents.anunciar, d["product_id"], json.loads(d["data"]).get("texto"), where="anúncio", chat=chat, thread=thread)
+        bg(agents.anunciar, pid, texto, where="anúncio", chat=chat, thread=thread)
     elif agent == "anu" and action == "no":
-        with db() as c:
-            c.execute("UPDATE drafts SET status='descartado' WHERE id=?", (ident,))
+        agents.descartar_anuncio(ident)
         edit_buttons(chat, mid, "🗑 Descartado.")
     elif agent == "mlq" and action == "ok":
         bg(run, mercado.responder, None, ident, where="responder ML", chat=chat, thread=thread)
