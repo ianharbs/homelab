@@ -11,7 +11,7 @@ import threading
 import time
 
 import apis
-import avisos
+import whatsapp
 from common import E, db as _open, esc, log
 import pessoas
 import prazo
@@ -230,14 +230,14 @@ def caption(head, items, extra=()):
 def send(head, items):
     pz = prazo.avaliar(head)  # pedido de convidado: prazo no catálogo vai no aviso
     text = caption(head, items, [prazo.linha(pz)] if pz else ())
-    ok = avisos.post("series" if head["kind"] == "ep" else "filmes", text, photo=head.get("poster"))
+    ok = whatsapp.post("series" if head["kind"] == "ep" else "filmes", text, photo=head.get("poster"))
     if ok and pz:
         prazo.salvar(pz)
     return ok
 
 
 def send_test(path):
-    return avisos.post("filmes", caption({"kind": "test", "title": f"Teste do {path.strip('/').capitalize()}"}, []))
+    return whatsapp.post("filmes", caption({"kind": "test", "title": f"Teste do {path.strip('/').capitalize()}"}, []))
 
 
 def flush_ready():

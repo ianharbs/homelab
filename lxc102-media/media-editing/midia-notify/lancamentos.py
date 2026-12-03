@@ -13,7 +13,7 @@ from collections import Counter
 from datetime import date, timedelta
 
 import apis
-import avisos
+import whatsapp
 from common import E, db as _open, esc, http, log, norm
 import musica
 
@@ -144,7 +144,7 @@ def announce(artist, rel, why):
     else:
         lines.append(f'<a href="{esc(dn_album_link(artist, rel["title"]))}">⬇️ Pedir no DroppedNeedle</a>')
     lines.append(f'<a href="https://www.deezer.com/album/{rel["id"]}">🎧 Ver no Deezer</a>')
-    return avisos.post("musica", "\n".join(lines), photo=rel.get("cover_xl") or rel.get("cover_big"))
+    return whatsapp.post("musica", "\n".join(lines), photo=rel.get("cover_xl") or rel.get("cover_big"))
 
 
 def check_artist(key, name, why):

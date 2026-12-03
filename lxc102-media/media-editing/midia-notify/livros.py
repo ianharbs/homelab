@@ -1,6 +1,6 @@
 """Central de livros: webhook do Shelfarr (POST /shelfarr) -> grupo Livros."""
 import apis
-import avisos
+import whatsapp
 from common import esc, log
 import pessoas
 
@@ -13,7 +13,7 @@ def on_shelfarr(p):
     if ev not in BOOK_EVENTS:
         return
     if ev == "test":
-        avisos.post("livros", "🔔 <b>Teste do Shelfarr</b>\nNotificações de livros funcionando.")
+        whatsapp.post("livros", "🔔 <b>Teste do Shelfarr</b>\nNotificações de livros funcionando.")
         return
     b, u = p.get("book") or {}, p.get("user") or {}
     audio = b.get("book_type") == "audiobook"
@@ -30,5 +30,5 @@ def on_shelfarr(p):
     if ev == "request_completed":
         lines.append(f'<a href="{apis.ABS_PUBLIC if audio else apis.KAVITA_PUBLIC}">'
                      f'{"🎧 Ouvir no Audiobookshelf" if audio else "📖 Ler no Kavita"}</a>')
-    avisos.post("livros", "\n".join(lines), photo=b.get("cover_url"))
+    whatsapp.post("livros", "\n".join(lines), photo=b.get("cover_url"))
     log.info("livro %s: %s", ev, b.get("title"))

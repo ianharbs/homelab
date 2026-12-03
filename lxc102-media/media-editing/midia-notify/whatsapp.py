@@ -68,7 +68,7 @@ GROUPS = {  # tipo -> (nome, descrição, só admins enviam)
     "casa": ("🏡 Status/Pedidos Casa", "Pergunte sobre filmes, séries, livros e músicas (\"cadê o livro Trono de "
              "Vidro?\", \"tem o álbum Clube da Esquina?\") e peça filmes e séries (\"quero o filme Duna\" e responda "
              "com o número). /fila, /recentes, /ajuda.", False),
-    # só o Ian: alertas do homelab (stack-watch) e conversa com o Claude Code no pve (telegram-agent),
+    # só o Ian: alertas do homelab (stack-watch) e conversa com o Claude Code no pve (pve-host/telegram-agent),
     # com confirmação de mudanças respondendo sim/não
     "homelab": ("🖥️ Homelab", "Só o Ian. Alertas do servidor (Komodo/Proxmox) e conversa com o Claude: escreva o "
                 "pedido; responda sim/não às confirmações (ver mostra o comando); /parar interrompe.", False),
@@ -106,13 +106,11 @@ def create_groups():
 
 # ---------------------------------------------------------------- envio
 def to_wa(text):
-    """HTML do Telegram -> formatação do WhatsApp."""
+    """HTML simples (<b>, <i>, <a>, <code>…) -> formatação do WhatsApp; <a href="wa:jid"> vira @menção."""
     def link(m):
         url, label = m.group(1), re.sub(r"<[^>]+>", "", m.group(2))
         if url.startswith("wa:"):
             return "@" + url[3:]
-        if url.startswith("tg://"):
-            return label
         return url if html.unescape(label) == html.unescape(url) else f"{label}: {url}"
     t = re.sub(r'<a href="([^"]+)"[^>]*>(.*?)</a>', link, text, flags=re.S)
     for tag, mark in (("b", "*"), ("strong", "*"), ("i", "_"), ("em", "_"), ("s", "~"), ("code", "`")):

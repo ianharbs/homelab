@@ -1,6 +1,6 @@
 """Central de status: responde perguntas ("cadê o filme X?", "status da série Y", "o que tá baixando?").
 
-answer(texto) é chamado pela conversa do WhatsApp (conversa.py) e pelo bot do Telegram (telegram_bot.py).
+answer(texto) é chamado pela conversa do WhatsApp (conversa.py).
 Uma IA com API compatível com OpenAI (LLM_URL/LLM_API_KEY/LLM_MODEL; ex.: Gemini grátis) escolhe as
 ferramentas e escreve a resposta. Sem IA (ou se ela falhar), responde direto pelas ferramentas.
 O Ollama local (CPU) é lento demais para conversa (> 10 min por resposta em 15/11/2026).
@@ -375,7 +375,7 @@ def run_tool(name, args):
 
 
 # ---------------------------------------------------------------- IA
-SYSTEM = """Você é o assistente de status do homelab "iHome" (mídia da casa) e responde no Telegram ou no WhatsApp em português do Brasil.
+SYSTEM = """Você é o assistente de status do homelab "iHome" (mídia da casa) e responde no WhatsApp em português do Brasil.
 Hoje é {hoje}. Use SEMPRE as ferramentas para responder; nunca invente status, datas ou progresso.
 - "Disponível" = baixado, importado e (quando precisa) legendado em português; dá para assistir no Jellyfin.
 - Se a ferramenta não achar o título, tente de novo com o título original (em inglês) antes de desistir.

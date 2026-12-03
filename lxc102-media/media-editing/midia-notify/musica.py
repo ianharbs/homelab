@@ -12,7 +12,7 @@ import secrets
 import time
 import urllib.parse
 
-import avisos
+import whatsapp
 from common import E, db as _open, esc, http, log, norm, parse_iso
 
 ND = E("NAVIDROME_URL", "http://navidrome:4533").rstrip("/")
@@ -69,7 +69,7 @@ def announce(rows):
                   + (f" ({a['year']})" if a["year"] else "") for a in rows[:40]]
         if len(rows) > 40:
             lines.append(f"… e mais {len(rows) - 40}")
-        return avisos.post("musica", "\n".join(lines))
+        return whatsapp.post("musica", "\n".join(lines))
     ok = True
     for a in rows:
         text = (f"🎵 <b>{esc(a['name'])}</b>" + (f" ({a['year']})" if a["year"] else "")
@@ -81,7 +81,7 @@ def announce(rows):
                 cover = subsonic("getCoverArt", {"id": a["cover"], "size": 600}, raw=True)
             except Exception as e:
                 log.warning("capa %s: %s", a["name"], e)
-        ok = avisos.post("musica", text, photo_bytes=cover) and ok
+        ok = whatsapp.post("musica", text, photo_bytes=cover) and ok
     return ok
 
 

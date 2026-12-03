@@ -1,4 +1,4 @@
-"""midia-notify: avisos de mídia e bot de status/pedidos do iHome (WhatsApp; Telegram desligado desde 25/11/2026).
+"""midia-notify: avisos de mídia e bot de status/pedidos do iHome no WhatsApp.
 
 Servidor HTTP (:8095) e as rotinas em segundo plano. Quem faz o quê:
   disponivel.py   séries/filmes disponíveis (webhooks do Sonarr/Radarr + legenda no Bazarr)
@@ -7,7 +7,7 @@ Servidor HTTP (:8095) e as rotinas em segundo plano. Quem faz o quê:
   aprovacoes.py   pedidos do Seerr e de acesso (cadastro) para o Ian aprovar; prazo.py: prazo de convidados
   conversa.py     mensagens recebidas no WhatsApp -> pedidos.py / statusbot.py / agente do pve
   embreve.py      GET /embreve para o widget do iHome Player
-  avisos.py       envio pelos canais (whatsapp.py / telegram.py); telegram_bot.py: bot do Telegram
+  whatsapp.py     envio e grupos do WhatsApp (GOWA)
 
 Só biblioteca padrão do Python (sem pip).
 """
@@ -26,7 +26,6 @@ import lancamentos  # noqa: E402
 import livros  # noqa: E402
 import musica  # noqa: E402
 import prazo  # noqa: E402
-import telegram_bot  # noqa: E402
 
 PORT = int(E("PORT", "8095"))
 WEBHOOK_TOKEN = E("WEBHOOK_TOKEN", "")
@@ -67,8 +66,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply_json(embreve.dados())
         if WEBHOOK_TOKEN and self.token() != WEBHOOK_TOKEN:  # porta publicada na LAN desde 25/11
             return self.reply(403, "forbidden")
-        if path.startswith("/chats"):  # canais/grupos do Telegram onde o bot foi adicionado (para achar os ids)
-            return self.reply_json(telegram_bot.known_chats(), indent=1)
         if path.startswith("/pending"):
             return self.reply_json(disponivel.pendentes(), indent=1)
         self.reply(404, "not found")
@@ -114,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    for worker in (disponivel.worker, musica.worker, lancamentos.worker, telegram_bot.worker, prazo.worker):
+    for worker in (disponivel.worker, musica.worker, lancamentos.worker, prazo.worker):
         threading.Thread(target=worker, daemon=True).start()
     log.info("ouvindo em :%d", PORT)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

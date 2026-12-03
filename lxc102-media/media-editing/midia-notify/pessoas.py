@@ -11,7 +11,6 @@ import whatsapp
 
 SCHEMA = "CREATE TABLE IF NOT EXISTS pessoa (usuario TEXT PRIMARY KEY, nome TEXT, telefone TEXT, jid TEXT, convite_em REAL)"
 REQ_NAMES = kv_pairs(E("REQUESTER_NAMES", ""))  # usuário do Seerr -> nome bonito
-REQ_TG = kv_pairs(E("REQUESTER_TELEGRAM", ""))  # usuário do Seerr -> id do Telegram (menciona de verdade)
 
 
 def db():
@@ -76,14 +75,12 @@ def todas():
 
 
 def mencao(name):
-    """Quem pediu, em HTML: @menção no WhatsApp (telefone na tabela pessoa), menção no Telegram
-    (REQUESTER_TELEGRAM) ou só o nome."""
+    """Quem pediu, em HTML: @menção no WhatsApp (telefone na tabela pessoa) ou só o nome."""
     p = pessoa(name)
     nice = esc(REQ_NAMES.get(name.lower()) or (p["nome"] if p and p["nome"] else name))
     if p and p["jid"]:
         return f'<a href="wa:{p["jid"]}">{nice}</a>'
-    tg = REQ_TG.get(name.lower())
-    return f'<a href="tg://user?id={tg}">{nice}</a>' if tg else nice
+    return nice
 
 
 def convidar(usuario):

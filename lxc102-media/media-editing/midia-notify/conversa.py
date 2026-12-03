@@ -176,10 +176,10 @@ def _responder(p, chat, mid, text, completo):
 
 def para_homelab(p):
     """POST /homelab: mensagem para o grupo 🖥️ Homelab (stack-watch no CT 105 e agente no pve).
-    p = {text, fmt ('wa' ou HTML do Telegram), edit (id a editar), reply_to}. Devolve o id da mensagem."""
+    p = {text, fmt ('wa' ou HTML), edit (id a editar), reply_to}. Devolve o id da mensagem."""
     jid = whatsapp.group_of("homelab")
     text = p.get("text") or ""
-    if p.get("fmt") != "wa":  # HTML do Telegram (stack-watch)
+    if p.get("fmt") != "wa":  # HTML (stack-watch)
         text = whatsapp.to_wa(text)
     if p.get("edit"):
         whatsapp.api("POST", f"/message/{p['edit']}/update", {"phone": jid, "message": text})

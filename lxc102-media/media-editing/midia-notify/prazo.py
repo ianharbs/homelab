@@ -12,7 +12,6 @@ no Radarr/Sonarr antes do pedido (ex.: pediram a T3 de uma série que o Ian já 
 import time
 
 import apis
-import avisos
 from common import E, db as _open, log, parse_iso
 import pessoas
 import whatsapp
@@ -122,7 +121,7 @@ def tick():
         when = time.strftime("%d/%m", time.localtime(r["expires_at"]))
         quem = " e ".join(pessoas.mencao(u) for u in (r["users"] or "").split(",") if u)
         if not r["warned"] and r["expires_at"] - now <= AVISO_DIAS * 86400:
-            avisos.post("series" if r["kind"] == "series" else "filmes",
+            whatsapp.post("series" if r["kind"] == "series" else "filmes",
                         f"⏳ <b>{r['title']}</b> sai do catálogo em <b>{when}</b>." + (f"\n🙋 Pedido por {quem}" if quem else ""))
             whatsapp.post("aprovacoes", f"⏳ <b>{r['title']}</b> (pedido por {r['users']}) sai do catálogo em <b>{when}</b>.\n"
                                         f"Responda <b>manter</b> para ficar de vez.",
