@@ -1,4 +1,4 @@
-"""stack-watch: recebe os alertas do Komodo e manda para o tópico "Homelab" do Telegram
+"""stack-watch: recebe os alertas do Komodo e manda para o grupo 🖥️ Homelab do WhatsApp
 só o que importa: falhas e atualizações que pedem ação manual.
 
 Por que existe: o Komodo manda UM aviso quando a stack fica "unhealthy". Em 09/11/2026 o
@@ -6,9 +6,9 @@ netalertx e o dispatcharr_web morreram, o aviso se perdeu entre os "StackAutoUpd
 ficaram 7 dias parados. Aqui as falhas insistem até resolver.
 
 Entradas:
-- alerter "telegram" do Komodo (endpoint Custom) → POST http://stack-watch:8096/komodo
+- alerter do Komodo (chamado "telegram" por razão histórica; endpoint Custom) → POST http://stack-watch:8096/komodo
   (aceito só vindo da monitor_net);
-- webhook "telegram" do Proxmox (só warning/error) → POST http://192.168.10.50:8096/pve?token=…
+- webhook do Proxmox (chamado "telegram" por razão histórica; só warning/error) → POST http://192.168.10.50:8096/pve?token=…
   com {"severity","title","message"}; repassado uma vez, com o log cortado.
 
 O que vira mensagem:
@@ -22,10 +22,8 @@ O que vira mensagem:
   Resource Sync com mudanças pendentes.
 - Ignorado: auto-update que deu certo, CPU/RAM alta e o resto.
 
-Também manda para o grupo 🖥️ Homelab do WhatsApp se WA_HOMELAB_URL estiver no secrets.env
-(http://192.168.10.20:8095/homelab?token=HOMELAB_TOKEN do midia-notify).
-Segredos em /state/secrets.env (lido pelo script): TELEGRAM_TOKEN, TELEGRAM_CHAT_ID,
-TELEGRAM_THREAD_ID, WEBHOOK_TOKEN (o do Proxmox; também guardado como secret do webhook no PVE),
+Envio: WA_HOMELAB_URL (http://192.168.10.20:8095/homelab?token=HOMELAB_TOKEN do midia-notify).
+Segredos em /state/secrets.env (lido pelo script): WA_HOMELAB_URL, WEBHOOK_TOKEN (o do Proxmox; também guardado como secret do webhook no PVE),
 KOMODO_KEY/KOMODO_SECRET (só leitura: a cada 5 min confere o estado real e fecha o que já voltou).
 Variáveis de ambiente têm precedência.
 """
@@ -81,42 +79,17 @@ def esc(s):
     return html.escape(str(s), quote=False)
 
 
-def telegram_off():
-    """TELEGRAM_OFF=1 no secrets.env: só WhatsApp (o grupo do Telegram foi desativado em 25/11/2026)."""
-    return CFG.get("TELEGRAM_OFF") == "1" or not CFG.get("TELEGRAM_CHAT_ID")
-
-
-def whatsapp(text):
-    """Grupo 🖥️ Homelab do WhatsApp (midia-notify no CT 102). WA_HOMELAB_URL vazio = desligado.
-    Se for o único canal (Telegram desligado), a falha sobe: o alerta fica pendente e tenta de novo."""
-    url = CFG.get("WA_HOMELAB_URL", "")
-    if not url:
-        return
+def avisa(text):
+    """Grupo 🖥️ Homelab do WhatsApp (midia-notify no CT 102). Se falhar, a exceção sobe: o alerta fica
+    pendente e tenta de novo no próximo minuto."""
+    req = urllib.request.Request(CFG["WA_HOMELAB_URL"], data=json.dumps({"text": text}).encode(),
+                                 headers={"Content-Type": "application/json"})
     try:
-        req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),
-                                     headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=20) as r:
             r.read()
     except Exception as e:
         log("whatsapp:", e)
-        if telegram_off():
-            raise
-
-
-def telegram(text):
-    """Envia o alerta (nome mantido): WhatsApp e, se ligado, Telegram."""
-    whatsapp(text)
-    if telegram_off():
-        return
-    payload = {"chat_id": CFG["TELEGRAM_CHAT_ID"], "text": text, "parse_mode": "HTML",
-               "disable_web_page_preview": True}
-    if CFG.get("TELEGRAM_THREAD_ID"):
-        payload["message_thread_id"] = int(CFG["TELEGRAM_THREAD_ID"])
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{CFG['TELEGRAM_TOKEN']}/sendMessage",
-        data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        r.read()
+        raise
 
 
 # ---------------------------------------------------------------- estado
@@ -246,8 +219,8 @@ def handle_alert(alert):
 
 
 def handle_pve(n):
-    """Notificação do Proxmox (webhook "telegram", matcher só warning/error). O vzdump manda o
-    log inteiro, que estoura os 4096 caracteres do Telegram: fica só o fim."""
+    """Notificação do Proxmox (webhook chamado "telegram", matcher só warning/error). O vzdump manda o
+    log inteiro, longo demais para uma mensagem: fica só o fim."""
     sev = (n.get("severity") or "").lower()
     icon = {"error": "❌", "warning": "⚠️"}.get(sev, "ℹ️")
     msg = (n.get("message") or "").strip()
@@ -368,7 +341,7 @@ def tick():
         else:
             lines = [f"• {probs[k]['desc'].split(':')[0]} — ficou {fmt_age(probs[k]['resolved'] - probs[k]['first'])} fora"
                      for k in ks]
-        telegram(head_ok + "\n" + "\n".join(lines))
+        avisa(head_ok + "\n" + "\n".join(lines))
     for k in [k for k, p in probs.items() if p.get("resolved")]:
         del probs[k]
 
@@ -382,17 +355,17 @@ def tick():
         repeat = all(probs[k]["last_alert"] for k in ks)
         lines = [f"• {probs[k]['desc']} — há {fmt_age(now - probs[k]['first'])}" for k in ks]
         head = head_rep if repeat else head_new
-        telegram(f"{head}\n" + "\n".join(lines) + f"\n\n<i>Repito a cada {REPEAT_H:g} h até resolver.</i>")
+        avisa(f"{head}\n" + "\n".join(lines) + f"\n\n<i>Repito a cada {REPEAT_H:g} h até resolver.</i>")
         for k in ks:
             probs[k]["last_alert"] = now
 
     while STATE["once"]:
-        telegram(STATE["once"][0])
+        avisa(STATE["once"][0])
         STATE["once"].pop(0)
 
     dg = STATE["digest"]
     if dg and now - min(d["ts"] for d in dg) >= DIGEST_MIN * 60:
-        telegram("🛠️ <b>Precisa de ação manual</b>\n" + "\n".join(d["line"] for d in dg))
+        avisa("🛠️ <b>Precisa de ação manual</b>\n" + "\n".join(d["line"] for d in dg))
         for d in dg:
             STATE["sent"][d["key"]] = now
         STATE["digest"] = []
@@ -409,7 +382,7 @@ def loop():
                     check_komodo()
                     last_komodo = time.time()
                 tick()
-        except Exception as e:  # Telegram fora etc.: tenta no próximo minuto
+        except Exception as e:  # midia-notify/WhatsApp fora etc.: tenta no próximo minuto
             log("erro no envio:", e)
         time.sleep(60)
 
@@ -417,7 +390,7 @@ def loop():
 def main():
     global CFG
     while True:  # sem segredos: espera e relê (em vez de reiniciar em loop)
-        missing = [k for k in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID") if not CFG.get(k)]
+        missing = [k for k in ("WA_HOMELAB_URL",) if not CFG.get(k)]
         if not missing:
             break
         log(f"faltando em secrets.env: {', '.join(missing)} — tento de novo em 5 min")

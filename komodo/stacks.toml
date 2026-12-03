@@ -844,7 +844,7 @@ TZ=[[TZ]]
 
 [[stack]]
 name = "monitor-notify"
-description = "stack-watch: alertas do Komodo → Telegram (tópico Homelab)"
+description = "stack-watch: alertas do Komodo → WhatsApp (grupo Homelab)"
 tags = ["monitor", "srv-monitor"]
 [stack.config]
 links = []

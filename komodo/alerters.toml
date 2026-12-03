@@ -1,10 +1,10 @@
-## Alertas do Komodo → stack-watch (CT 105) → tópico "Homelab" do Telegram.
+## Alertas do Komodo → stack-watch (CT 105) → grupo 🖥️ Homelab do WhatsApp. (O nome "telegram" do alerter é histórico.)
 ## O filtro fino (o que é falha, o que é ação manual, carência, repetição) fica no stack-watch;
 ## aqui só cortamos na origem o que nunca interessa.
 
 [[alerter]]
 name = "telegram"
-description = "Falhas e atualizações manuais → stack-watch → Telegram (tópico Homelab)"
+description = "Falhas e atualizações manuais → stack-watch → WhatsApp (grupo Homelab)"
 [alerter.config]
 enabled = true
 endpoint.type = "Custom"

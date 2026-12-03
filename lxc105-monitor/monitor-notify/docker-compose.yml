@@ -1,8 +1,8 @@
-# Notificações do homelab → tópico "Homelab" do grupo iHome no Telegram (bot @iHomeSCbot).
+# Notificações do homelab → grupo 🖥️ Homelab do WhatsApp (via midia-notify no CT 102).
 # O ntfy foi removido em 16/11/2026 (não estava sendo usado na prática).
 #
-# stack-watch: recebe os alertas do Komodo (alerter "telegram", endpoint Custom
-# http://stack-watch:8096/komodo, pela monitor_net) e do Proxmox (webhook "telegram", só
+# stack-watch: recebe os alertas do Komodo (alerter chamado "telegram", endpoint Custom
+# http://stack-watch:8096/komodo, pela monitor_net) e do Proxmox (webhook chamado "telegram", só
 # warning/erro, http://192.168.10.50:8096/pve?token=…) e manda só falhas (as do Komodo repetem a
 # cada 6 h até resolver) e atualizações que pedem ação manual.
 # Código em stack-watch/watch.py; segredos em ${CONFIG_PATH}/stack-watch/secrets.env (lido pelo
