@@ -1,9 +1,9 @@
-"""Assistente de voz do controle-tv: microfone 2x → grava → Kodi / TV / Home Assistant.
+"""Assistente de voz do controle-tv: microfone 1x → grava → Kodi / TV / Home Assistant.
 
 Fluxo: Whisper local (faster-whisper no CT 102, ~1 s) transcreve → regras locais (comandos.py) para
 Kodi/TV → senão o Assist do Home Assistant (casa) → senão o Gemini (perguntas e pedidos complicados,
 só texto, com nova tentativa). Sem Whisper, o áudio vai direto ao Gemini (como antes).
-Chamado pelo controle-tv.py numa thread própria (ouvir_e_executar). Segredos (root, 600):
+Chamado pelo controle-tv.py numa thread própria (ouvir_e_executar; aquece() no início do serviço). Segredos (root, 600):
   /etc/controle-tv/gemini-key  chave do Google AI Studio (API gratuita)
   /etc/controle-tv/ha-token    token de longa duração do Home Assistant
 """
@@ -14,9 +14,9 @@ import io
 import json
 import math
 import os
+import pwd
 import re
 import subprocess
-import threading
 import time
 import uuid
 import urllib.error
@@ -59,7 +59,6 @@ def _log(*a):
 def bipe(nome):
     """Toca um som curto no PipeWire do usuário do Kodi (mistura com o vídeo; não espera)."""
     try:
-        import pwd
         uid = pwd.getpwnam(USUARIO_SOM).pw_uid
         subprocess.Popen(["runuser", "-u", USUARIO_SOM, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
                           "pw-play", os.path.join(SONS, f"{nome}.wav")],
@@ -108,12 +107,17 @@ def grava(cancelar=None, ao_confirmar=None, espera=0.0):
         proc.wait()
     if not falou:
         return None
+    return _wav(bytes(audio))
+
+
+def _wav(pcm):
+    """PCM 16 bits mono na TAXA -> arquivo WAV (bytes)."""
     b = io.BytesIO()
     with wave.open(b, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(TAXA)
-        w.writeframes(bytes(audio))
+        w.writeframes(pcm)
     return b.getvalue()
 
 
@@ -134,7 +138,7 @@ def _atualiza_apps(tv):
     if time.time() - _apps["quando"] < 3600 and _apps["lista"]:
         return
     try:
-        _apps["lista"] = tv._rpc("appControl", "getApplicationList", [])[0]
+        _apps["lista"] = tv.rpc("appControl", "getApplicationList", [])[0]
         _apps["quando"] = time.time()
     except Exception as ex:
         _log("lista de apps da TV falhou:", ex)
@@ -269,27 +273,26 @@ def transcreve(wav):
         return json.loads(r.read()).get("text", "").strip()
 
 
-def _silencio(segundos=0.5):
-    b = io.BytesIO()
-    with wave.open(b, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(TAXA)
-        w.writeframes(b"\0\0" * int(TAXA * segundos))
-    return b.getvalue()
-
-
 def aquece():
     """Carrega o modelo do Whisper (o 1º pedido demora ~2 s a mais) e os nomes da casa."""
     _atualiza_casa()
     try:
-        transcreve(_silencio())
+        transcreve(_wav(b"\0\0" * (TAXA // 2)))  # 0,5 s de silêncio
         _log("Whisper pronto")
     except Exception as ex:
         _log("Whisper indisponível:", ex)
 
 
 # ---------------------------------------------------------------- execução
+
+def _ha(caminho, corpo, timeout):
+    """POST na API do Home Assistant (token em HA_TOKEN); devolve o corpo da resposta (bytes)."""
+    token = open(HA_TOKEN).read().strip()
+    req = urllib.request.Request(f"{HA_URL}{caminho}", data=json.dumps(corpo).encode(),
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
 
 def _atualiza_casa():
     """Nomes de cômodos e aparelhos do HA (para o vocabulário do Whisper e corrigir a transcrição)."""
@@ -299,11 +302,7 @@ def _atualiza_casa():
               "{% for s in states if s.domain in ['light','switch','climate','fan','cover','scene','script'] %}"
               "{{ s.name }}\n{% endfor %}")
     try:
-        token = open(HA_TOKEN).read().strip()
-        req = urllib.request.Request(f"{HA_URL}/api/template", data=json.dumps({"template": modelo}).encode(),
-                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            linhas = [x.strip() for x in r.read().decode().splitlines() if x.strip()]
+        linhas = [x.strip() for x in _ha("/api/template", {"template": modelo}, 5).decode().splitlines() if x.strip()]
     except Exception as ex:
         _log("nomes do Home Assistant falharam:", ex)
         return
@@ -352,16 +351,24 @@ def pedido_de_luz(texto):
 
 def _home_assistant(texto):
     """(resposta, entendeu?) do Assist do Home Assistant."""
-    token = open(HA_TOKEN).read().strip()
-    req = urllib.request.Request(
-        f"{HA_URL}/api/conversation/process",
-        data=json.dumps({"text": texto, "language": "pt-BR"}).encode(),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        d = json.loads(r.read())["response"]
+    d = json.loads(_ha("/api/conversation/process", {"text": texto, "language": "pt-BR"}, 10))["response"]
     fala = ((d.get("speech") or {}).get("plain") or {}).get("speech") or ""
-    entendeu = d.get("response_type") != "error" or (d.get("data") or {}).get("code") != "no_intent_match"
-    return fala, entendeu
+    if d.get("response_type") != "error":
+        return fala, True
+    # erro: só vale a resposta do HA ("não está exposto", "não existe X na sala") se o pedido fala da casa
+    return fala, (d.get("data") or {}).get("code") != "no_intent_match" and fala_da_casa(texto)
+
+
+PALAVRAS_CASA = ("luz", "luzes", "lampada", "abajur", "luminaria", "tomada", "interruptor", "ar condicionado",
+                 "ar-condicionado", "ventilador", "persiana", "cortina", "portao", "alarme", "camera", "aspirador",
+                 "temperatura", "umidade", "energia", "consumo", "cena", "porta", "janela", "sensor")
+
+
+def fala_da_casa(texto):
+    t = comandos.norm(texto)
+    return (any(p in t for p in PALAVRAS_CASA)
+            or any(re.search(rf"\b{re.escape(p)}\b", t) for p in _casa["palavras"])
+            or any(re.search(rf"\b{re.escape(comandos.norm(n))}\b", t) for n in _casa["nomes"]))
 
 
 def _episodio(kodi_rpc, tvshowid, temporada, episodio):
@@ -444,18 +451,27 @@ def _confirmacao(a, tocando):
     return CONFIRMA.get(c, "").format(v=v if v is not None else "") or None
 
 
+def _o_que_toca(tocando):
+    if not tocando:
+        return "Nada tocando no Kodi"
+    if tocando.get("serie"):
+        return f'{tocando["serie"]} T{tocando["temporada"]}E{tocando["episodio"]}: {tocando["titulo"]}'
+    ano = f' ({tocando["ano"]})' if tocando.get("ano") else ""
+    return f'{tocando["titulo"]}{ano}'
+
+
 def _tv(a, tv, volta_ao_kodi):
     c, v = a.get("comando"), a.get("valor")
     if c == "volume" and v is not None:
-        tv._rpc("audio", "setAudioVolume", [{"target": "speaker", "volume": str(max(0, min(100, v)))}])
+        tv.rpc("audio", "setAudioVolume", [{"target": "speaker", "volume": str(max(0, min(100, v)))}])
     elif c in ("volume_mais", "volume_menos"):
         passo = abs(v or 5)
-        tv._rpc("audio", "setAudioVolume", [{"target": "speaker",
+        tv.rpc("audio", "setAudioVolume", [{"target": "speaker",
                                              "volume": f'{"+" if c == "volume_mais" else "-"}{passo}'}])
     elif c in ("mudo", "tirar_mudo"):
-        tv._rpc("audio", "setAudioMute", [{"status": c == "mudo"}])
+        tv.rpc("audio", "setAudioMute", [{"status": c == "mudo"}])
     elif c in ("desligar", "ligar"):
-        tv._rpc("system", "setPowerStatus", [{"status": c == "ligar"}])
+        tv.rpc("system", "setPowerStatus", [{"status": c == "ligar"}])
     elif c == "hdmi" and v:
         tv.entrada(v)
     elif c == "kodi":
@@ -467,7 +483,7 @@ def _tv(a, tv, volta_ao_kodi):
                 if app["title"] == "Kodi":
                     volta_ao_kodi()
                 else:
-                    tv._rpc("appControl", "setActiveApp", [{"uri": app["uri"]}])
+                    tv.rpc("appControl", "setActiveApp", [{"uri": app["uri"]}])
                 return None
         return f'App "{a.get("app")}" não encontrado na TV'
     return None
@@ -573,6 +589,8 @@ def ouvir_e_executar(kodi_rpc, kodi_aviso, tv, modo_tv, volta_ao_kodi, cancelar=
                 else:
                     kodi_rpc("Input.Home")
                     mensagens.append("Menu principal")
+            elif tipo == "o_que_toca":
+                mensagens.append(_o_que_toca(tocando))
             elif tipo == "aviso":
                 mensagens.append(a.get("texto"))
             elif tipo == "casa":
@@ -589,6 +607,3 @@ def ouvir_e_executar(kodi_rpc, kodi_aviso, tv, modo_tv, volta_ao_kodi, cancelar=
     if not r.get("acoes") and "entendi" in resposta.lower():
         bipe("erro")
     kodi_aviso("🎤 " + (r.get("transcricao") or "Assistente")[:60], resposta[:220], 6000)
-
-
-threading.Thread(target=aquece, daemon=True).start()

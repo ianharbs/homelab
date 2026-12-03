@@ -163,6 +163,12 @@ def _interpreta(texto, ctx):
     tv = lambda c, v=None: [{"tipo": "tv", "comando": c, "valor": v}]
     rep = lambda c, v=None: [{"tipo": "reproducao", "comando": c, "valor": v}]
 
+    # --- o que está passando (responde com os dados do Kodi)
+    if re.search(r"\b(que|qual) (episodio|filme|serie|temporada)\b.*\b(e|eh|esse|essa|este|esta|isso|isto)\b|"
+                 r"\bo que (eu )?(to|estou|tou|ta|esta) (vendo|assistindo|passando|tocando)\b|"
+                 r"\bque (e|eh) (isso|esse|essa) que (ta|esta) (passando|tocando)\b", t):
+        return [{"tipo": "o_que_toca"}]
+
     # --- tela inicial (do Kodi ou da TV, conforme o modo)
     if re.search(r"\b(menu principal|menu inicial|tela inicial|tela principal|pagina inicial|inicio|home)\b", t):
         return [{"tipo": "menu", "comando": "inicio"}]

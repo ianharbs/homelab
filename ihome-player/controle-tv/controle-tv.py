@@ -151,6 +151,15 @@ def kodi_troca_faixa(pid, audio, direcao):
         kodi_aviso("Legenda", _nome_faixa(f.get("currentsubtitle")), 1500)
 
 
+def kodi_pid_video():
+    """kodi_no_video() que não derruba o loop do controle: falha do RPC = não está no vídeo."""
+    try:
+        return kodi_no_video()
+    except Exception as ex:
+        log("Kodi RPC falhou:", ex)
+        return None
+
+
 class TV:
     def __init__(self):
         self.fila = []
@@ -216,7 +225,7 @@ class TV:
             self.fila.append(nome)
             self.cv.notify()
 
-    def _rpc(self, servico, metodo, params, versao="1.0"):
+    def rpc(self, servico, metodo, params, versao="1.0"):
         raw = self._post(f"/sony/{servico}", json.dumps(
             {"method": metodo, "id": 1, "params": params, "version": versao}),
             {"Content-Type": "application/json", "X-Auth-PSK": PSK})
@@ -232,11 +241,11 @@ class TV:
 
     def _hdmi(self, porta):
         try:
-            if self._rpc("system", "getPowerStatus", [])[0].get("status") != "active":
-                self._rpc("system", "setPowerStatus", [{"status": True}])
+            if self.rpc("system", "getPowerStatus", [])[0].get("status") != "active":
+                self.rpc("system", "setPowerStatus", [{"status": True}])
                 log("TV ligada")
                 time.sleep(4)
-            self._rpc("avContent", "setPlayContent", [{"uri": f"extInput:hdmi?port={porta}"}])
+            self.rpc("avContent", "setPlayContent", [{"uri": f"extInput:hdmi?port={porta}"}])
             log("TV <- HDMI", porta)
         except Exception as ex:
             log("TV falhou HDMI", porta, ex)
@@ -304,6 +313,7 @@ def main():
     fd2dev = {d.fd: d for d in devs}
 
     tv = TV()
+    threading.Thread(target=assistente.aquece, daemon=True).start()  # Whisper e nomes da casa
     estado = {"tv": False, "ouvindo": False}  # modo TV? assistente ocupado?
     modo_audio = False  # True: PgUp/PgDown trocam o áudio no vídeo (alterna com o microfone)
     engolidas = set()  # teclas tratadas aqui: o repete/solta delas também não vai ao Kodi
@@ -329,11 +339,7 @@ def main():
         nonlocal modo_audio
         if estado["tv"]:
             return
-        try:
-            pid = kodi_no_video()
-        except Exception as ex:
-            log("Kodi RPC falhou:", ex)
-            pid = None
+        pid = kodi_pid_video()
         if pid is not None:
             modo_audio = not modo_audio
             log("PgUp/PgDown agora trocam", "áudio" if modo_audio else "legenda")
@@ -403,11 +409,7 @@ def main():
                                     engolidas.discard(code)
                                 continue
                         else:
-                            try:
-                                pid = kodi_no_video()
-                            except Exception as ex:
-                                log("Kodi RPC falhou:", ex)
-                                pid = None
+                            pid = kodi_pid_video()
                             if pid is not None:
                                 engolidas.add(code)
                                 try:
