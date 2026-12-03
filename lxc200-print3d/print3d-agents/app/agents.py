@@ -313,11 +313,11 @@ def snapshot_filamento():
         log.warning("snapshot: %s", e)
 
 
-# ================================================================== PEDIDOS (manual: WhatsApp/Instagram/balcão)
+# ================================================================== PEDIDOS (manual: WhatsApp/balcão)
 def pedido(texto):
     hoje = dt.date.today().isoformat()
     d = llm(f"Hoje é {hoje}. Extraia o pedido desta mensagem do dono do negócio:\n\"{texto}\"\n"
-            "JSON: {\"cliente\":\"\",\"contato\":\"\",\"canal\":\"WhatsApp|Instagram|Mercado Livre|Shopee|Encomenda|outro\","
+            "JSON: {\"cliente\":\"\",\"contato\":\"\",\"canal\":\"WhatsApp|Mercado Livre|Shopee|Encomenda|outro\","
             "\"itens\":[{\"produto\":\"\",\"qtd\":1,\"cor\":\"\",\"obs\":\"\"}],\"valor_total\":0,\"pago\":\"não|sinal|sim\","
             "\"entrega\":\"retirada|envio|?\",\"prazo\":\"AAAA-MM-DD ou vazio\",\"aprovado\":true,\"observacoes\":\"\"}",
             json_out=True, temperature=0)
@@ -327,7 +327,7 @@ def pedido(texto):
             f"<b>Valor:</b> {brl(d.get('valor_total') or 0)} · <b>Pago:</b> {esc(d.get('pago'))}<br>"
             f"<b>Entrega:</b> {esc(d.get('entrega'))}</p><p>{esc(d.get('observacoes'))}</p><p><i>Mensagem original:</i> {esc(texto)}</p>")
     due = f"{d['prazo']}T18:00:00-03:00" if d.get("prazo") and len(d["prazo"]) == 10 else None
-    canal = {"WhatsApp": "WhatsApp", "Instagram": "Instagram", "Mercado Livre": "Mercado Livre", "Shopee": "Shopee"}.get(d.get("canal"), "Encomenda")
+    canal = {"WhatsApp": "WhatsApp", "Mercado Livre": "Mercado Livre", "Shopee": "Shopee"}.get(d.get("canal"), "Encomenda")
     t = vk_task("pedidos", title, html, labels=[canal], bucket="Aprovado" if d.get("aprovado") else "Orçamento", due=due)
     post("pedidos", f"🧾 Pedido criado: <b>{esc(title)}</b>\n{brl(d.get('valor_total') or 0)} · {esc(canal)}"
          f"{' · prazo ' + d['prazo'] if d.get('prazo') else ''}\n<a href=\"{vk_link(t['id'])}\">abrir no Vikunja</a>")
