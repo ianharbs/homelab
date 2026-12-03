@@ -71,7 +71,7 @@ def _primeira_vez(mid):
 
 
 def _agente(body, chat=None, mid=None):
-    """Repassa ao agente no pve (pve-host/telegram-agent). Sem resposta, avisa no chat (se houver)."""
+    """Repassa ao agente no pve (pve-host/homelab-agent). Sem resposta, avisa no chat (se houver)."""
     if not (AGENT_URL and AGENT_TOKEN):
         if chat:
             whatsapp.send_text(chat, "⚠️ Agente não configurado (AGENT_URL/AGENT_TOKEN).", reply_to=mid)

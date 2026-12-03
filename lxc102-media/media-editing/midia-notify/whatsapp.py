@@ -68,7 +68,7 @@ GROUPS = {  # tipo -> (nome, descrição, só admins enviam)
     "casa": ("🏡 Status/Pedidos Casa", "Pergunte sobre filmes, séries, livros e músicas (\"cadê o livro Trono de "
              "Vidro?\", \"tem o álbum Clube da Esquina?\") e peça filmes e séries (\"quero o filme Duna\" e responda "
              "com o número). /fila, /recentes, /ajuda.", False),
-    # só o Ian: alertas do homelab (stack-watch) e conversa com o Claude Code no pve (pve-host/telegram-agent),
+    # só o Ian: alertas do homelab (stack-watch) e conversa com o Claude Code no pve (pve-host/homelab-agent),
     # com confirmação de mudanças respondendo sim/não
     "homelab": ("🖥️ Homelab", "Só o Ian. Alertas do servidor (Komodo/Proxmox) e conversa com o Claude: escreva o "
                 "pedido; responda sim/não às confirmações (ver mostra o comando); /parar interrompe.", False),

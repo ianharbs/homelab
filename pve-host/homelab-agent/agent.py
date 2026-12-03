@@ -1,4 +1,4 @@
-"""telegram-agent (nome histórico): o Ian conversa com o Claude Code (no pve) pelo grupo 🖥️ Homelab do WhatsApp.
+"""homelab-agent: o Ian conversa com o Claude Code (no pve) pelo grupo 🖥️ Homelab do WhatsApp.
 
 Fluxo:
   WhatsApp → conversa.py do midia-notify (CT 102; só mensagens do Ian no grupo Homelab) →
@@ -16,7 +16,7 @@ Segurança:
     PreToolUse (confirm_hook.py) que, para comandos que mudam algo, pergunta aqui
     (POST 127.0.0.1:8098/confirm) e o agente pergunta no grupo (sim/não/ver); sem resposta em 10 min = não.
 
-Segredos em /etc/telegram-agent.env: AGENT_TOKEN (o mesmo vai no secrets.env do midia-notify).
+Segredos em /etc/homelab-agent.env: AGENT_TOKEN (o mesmo vai no secrets.env do midia-notify).
 """
 import html
 import json
@@ -32,7 +32,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def load_env(path="/etc/telegram-agent.env"):
+def load_env(path="/etc/homelab-agent.env"):
     cfg = {}
     try:
         with open(path) as f:
@@ -57,7 +57,7 @@ WORKDIR = CFG.get("WORKDIR", "/root/homelab")
 CLAUDE = CFG.get("CLAUDE_BIN", "/root/.local/bin/claude")
 JOB_TIMEOUT = int(CFG.get("JOB_TIMEOUT_MIN", "30")) * 60
 CONFIRM_TIMEOUT = int(CFG.get("CONFIRM_TIMEOUT_MIN", "10")) * 60
-STATE_FILE = CFG.get("STATE_FILE", "/var/lib/telegram-agent/state.json")
+STATE_FILE = CFG.get("STATE_FILE", "/var/lib/homelab-agent/state.json")
 # O midia-notify repassa as mensagens do Ian (POST /whatsapp) e manda as respostas
 # (POST {WA_NOTIFY}/homelab?token=AGENT_TOKEN, devolve o message_id).
 WA_NOTIFY = CFG.get("WA_NOTIFY_URL", "http://192.168.10.20:8095").rstrip("/")
@@ -200,7 +200,7 @@ def run_job(job):
            "--permission-prompts", "none", "--append-system-prompt", SYSTEM, "--settings", json.dumps(settings)]
     if session:
         cmd += ["--resume", session]
-    env = dict(os.environ, TG_AGENT_JOB=job_id, TG_AGENT_CONFIRM_URL=f"http://127.0.0.1:{CONFIRM_PORT}/confirm")
+    env = dict(os.environ, AGENT_JOB=job_id, AGENT_CONFIRM_URL=f"http://127.0.0.1:{CONFIRM_PORT}/confirm")
     log("pedido", job_id, "sessão", session or "nova", "-", text[:120])
     t0 = time.time()
     result, new_session, err = "", session, None
@@ -382,8 +382,8 @@ def serve(host, port):
 def main():
     missing = [k for k in ("AGENT_TOKEN",) if not CFG.get(k)]
     if missing:
-        raise SystemExit(f"faltando em /etc/telegram-agent.env: {', '.join(missing)}")
-    log(f"telegram-agent (WhatsApp): {LISTEN}:{PORT} (confirmações 127.0.0.1:{CONFIRM_PORT})")
+        raise SystemExit(f"faltando em /etc/homelab-agent.env: {', '.join(missing)}")
+    log(f"homelab-agent (WhatsApp): {LISTEN}:{PORT} (confirmações 127.0.0.1:{CONFIRM_PORT})")
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=serve, args=("127.0.0.1", CONFIRM_PORT), daemon=True).start()
     serve(LISTEN, PORT)

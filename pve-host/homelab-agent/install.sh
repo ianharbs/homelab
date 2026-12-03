@@ -1,15 +1,15 @@
 #!/bin/sh
-# Instala/atualiza o telegram-agent no pve. Segredos em /etc/telegram-agent.env (não vem do git).
+# Instala/atualiza o homelab-agent no pve. Segredos em /etc/homelab-agent.env (não vem do git).
 set -e
 cd "$(dirname "$0")"
-install -d /usr/local/lib/telegram-agent /var/lib/telegram-agent
-install -m 644 agent.py confirm_hook.py /usr/local/lib/telegram-agent/
-install -m 644 telegram-agent.service /etc/systemd/system/
-[ -f /etc/telegram-agent.env ] || { umask 077; cat > /etc/telegram-agent.env <<'ENV'
+install -d /usr/local/lib/homelab-agent /var/lib/homelab-agent
+install -m 644 agent.py confirm_hook.py /usr/local/lib/homelab-agent/
+install -m 644 homelab-agent.service /etc/systemd/system/
+[ -f /etc/homelab-agent.env ] || { umask 077; cat > /etc/homelab-agent.env <<'ENV'
 AGENT_TOKEN=
 ENV
-echo "preencha /etc/telegram-agent.env"; }
+echo "preencha /etc/homelab-agent.env"; }
 systemctl daemon-reload
-systemctl enable telegram-agent >/dev/null 2>&1
-systemctl restart telegram-agent
-systemctl --no-pager -l status telegram-agent | head -5
+systemctl enable homelab-agent >/dev/null 2>&1
+systemctl restart homelab-agent
+systemctl --no-pager -l status homelab-agent | head -5

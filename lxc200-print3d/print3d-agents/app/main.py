@@ -81,7 +81,7 @@ def scheduler():
 # ------------------------------------------------------------------ mensagens e "botões"
 def allowed(user):
     uid = str((user or {}).get("id"))
-    return not ALLOWED or uid in ALLOWED or bool(wa.WA_OWNER and uid == wa.WA_OWNER)
+    return bool(wa.WA_OWNER and uid == wa.WA_OWNER) or uid in ALLOWED
 
 
 def on_file(msg, chat, thread, pid=None):

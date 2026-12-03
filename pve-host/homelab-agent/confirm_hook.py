@@ -1,6 +1,6 @@
-"""Hook PreToolUse do telegram-agent: o que muda alguma coisa pede "sim" do Ian no WhatsApp antes de rodar.
+"""Hook PreToolUse do homelab-agent: o que muda alguma coisa pede "sim" do Ian no WhatsApp antes de rodar.
 
-Só age quando TG_AGENT_JOB está no ambiente (sessões abertas pelo agent.py); nas sessões do
+Só age quando AGENT_JOB está no ambiente (sessões abertas pelo agent.py); nas sessões do
 terminal não faz nada. A detecção é heurística, por padrões no comando: o que não bate passa
 direto (consultas, logs, docker restart/start) e continua sob o classificador do modo auto.
 Saída: exit 0 sem nada = segue o fluxo normal; JSON "allow" = o Ian autorizou; exit 2 = bloqueado.
@@ -71,7 +71,7 @@ def describe(tool, inp):
 
 
 def main():
-    job = os.environ.get("TG_AGENT_JOB")
+    job = os.environ.get("AGENT_JOB")
     if not job:
         return 0
     ev = json.load(sys.stdin)
@@ -80,7 +80,7 @@ def main():
     if not why:
         return 0
     req = urllib.request.Request(
-        os.environ.get("TG_AGENT_CONFIRM_URL", "http://127.0.0.1:8098/confirm"),
+        os.environ.get("AGENT_CONFIRM_URL", "http://127.0.0.1:8098/confirm"),
         data=json.dumps({"job": job, "tool": tool, "reason": why, "summary": summary,
                          "description": describe(tool, inp)}).encode(),
         headers={"Content-Type": "application/json"})
