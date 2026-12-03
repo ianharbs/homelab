@@ -9,17 +9,15 @@
 """
 import hashlib
 import secrets
-import sqlite3
 import time
 import urllib.parse
-from datetime import datetime
 
-from common import E, esc, http, log, norm, post
+import avisos
+from common import E, db as _open, esc, http, log, norm, parse_iso
 
 ND = E("NAVIDROME_URL", "http://navidrome:4533").rstrip("/")
 ND_PUBLIC = E("NAVIDROME_PUBLIC_URL", "https://music.ihome.dev.br").rstrip("/")
 ND_USER, ND_PASS = E("NAVIDROME_USER", ""), E("NAVIDROME_PASSWORD", "")
-DB_PATH = E("DB_PATH", "/state/notify.db")
 POLL = int(E("MUSIC_POLL_SECONDS", "600"))
 QUIET_MIN = float(E("MUSIC_QUIET_MINUTES", "15"))
 MAX_AGE_D = float(E("MUSIC_MAX_AGE_DAYS", "3"))
@@ -39,24 +37,25 @@ def subsonic(method, params=None, raw=False):
     return r
 
 
+SCHEMA = """CREATE TABLE IF NOT EXISTS album (
+    key TEXT PRIMARY KEY, nd_id TEXT, artist TEXT, name TEXT, year INTEGER, songs INTEGER,
+    cover TEXT, first_seen REAL, last_change REAL, sent_at REAL)"""
+
+
 def db():
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    return c
+    return _open(SCHEMA)
 
 
-def init_db():
+def avisados_desde(ts):
+    """Álbuns novos avisados desde `ts` (sem os da 1ª execução, marcados como vistos)."""
     with db() as c:
-        c.execute("""CREATE TABLE IF NOT EXISTS album (
-            key TEXT PRIMARY KEY, nd_id TEXT, artist TEXT, name TEXT, year INTEGER, songs INTEGER,
-            cover TEXT, first_seen REAL, last_change REAL, sent_at REAL)""")
+        return [dict(r) for r in c.execute(
+            "SELECT * FROM album WHERE sent_at >= ? AND first_seen < sent_at ORDER BY sent_at DESC", (ts,))]
 
 
 def age_days(created):
-    try:
-        return (time.time() - datetime.fromisoformat(created.replace("Z", "+00:00")).timestamp()) / 86400
-    except Exception:
-        return 0
+    d = parse_iso(created)
+    return (time.time() - d.timestamp()) / 86400 if d else 0
 
 
 def album_link(a):
@@ -70,7 +69,7 @@ def announce(rows):
                   + (f" ({a['year']})" if a["year"] else "") for a in rows[:40]]
         if len(rows) > 40:
             lines.append(f"… e mais {len(rows) - 40}")
-        return post("musica", "\n".join(lines))
+        return avisos.post("musica", "\n".join(lines))
     ok = True
     for a in rows:
         text = (f"🎵 <b>{esc(a['name'])}</b>" + (f" ({a['year']})" if a["year"] else "")
@@ -82,7 +81,7 @@ def announce(rows):
                 cover = subsonic("getCoverArt", {"id": a["cover"], "size": 600}, raw=True)
             except Exception as e:
                 log.warning("capa %s: %s", a["name"], e)
-        ok = post("musica", text, photo_bytes=cover) and ok
+        ok = avisos.post("musica", text, photo_bytes=cover) and ok
     return ok
 
 
@@ -119,7 +118,6 @@ def worker():
     if not (ND_USER and ND_PASS):
         log.warning("música: NAVIDROME_USER/NAVIDROME_PASSWORD não configurados — central de música desligada")
         return
-    init_db()
     while True:
         try:
             check()

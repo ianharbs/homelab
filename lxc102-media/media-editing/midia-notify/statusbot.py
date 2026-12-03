@@ -1,12 +1,6 @@
 """Central de status: responde perguntas ("cadê o filme X?", "status da série Y", "o que tá baixando?").
 
-Recebe mensagens por long polling (getUpdates) do @iHomeSCbot:
-  - tópico "Status" do grupo com Tópicos (o bot precisa ser admin para ver mensagens sem comando);
-    nos outros tópicos só responde a comando/menção;
-  - posts no canal TELEGRAM_CHAT_STATUS (alternativa a tópicos; o bot precisa ser admin do canal);
-  - conversa privada com quem está em STATUS_ALLOWED_USERS / REQUESTER_TELEGRAM;
-  - comandos/menções no grupo antigo (TELEGRAM_CHAT_ID).
-No tópico Homelab, o que o Ian escreve vai para o agente no pve (to_agent; pve-host/telegram-agent).
+answer(texto) é chamado pela conversa do WhatsApp (conversa.py) e pelo bot do Telegram (telegram_bot.py).
 Uma IA com API compatível com OpenAI (LLM_URL/LLM_API_KEY/LLM_MODEL; ex.: Gemini grátis) escolhe as
 ferramentas e escreve a resposta. Sem IA (ou se ela falhar), responde direto pelas ferramentas.
 O Ollama local (CPU) é lento demais para conversa (> 10 min por resposta em 15/11/2026).
@@ -14,39 +8,27 @@ O Ollama local (CPU) é lento demais para conversa (> 10 min por resposta em 15/
 import difflib
 import json
 import re
-import sqlite3
 import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
 
-from common import CHANNELS, DN_PUBLIC, E, TG_GROUP, TG_TOKEN, TOPICS, forum_id, http, kv_get, kv_set, log, norm, tg, topic_id
+import apis
+from common import E, cached, http, log, norm, parse_iso
+import disponivel
 import lancamentos
 import musica
 
-SONARR, SONARR_KEY = E("SONARR_URL", "http://sonarr:8989"), E("SONARR_API_KEY", "")
-RADARR, RADARR_KEY = E("RADARR_URL", "http://radarr:7878"), E("RADARR_API_KEY", "")
-BAZARR, BAZARR_KEY = E("BAZARR_URL", "http://bazarr:6767"), E("BAZARR_API_KEY", "")
-SHELFARR, SHELFARR_KEY = E("SHELFARR_URL", "http://shelfarr:80"), E("SHELFARR_API_TOKEN", "")
-JELLYFIN_PUBLIC = E("JELLYFIN_PUBLIC_URL", "https://video.ihome.dev.br").rstrip("/")  # Jellyfin público (CT 109)
-SEERR_PUBLIC = E("SEERR_PUBLIC_URL", "https://seerr.ihome.dev.br").rstrip("/")
 LLM_URL, LLM_KEY, LLM_MODEL = E("LLM_URL", "").rstrip("/"), E("LLM_API_KEY", ""), E("LLM_MODEL", "")
-DB_PATH = E("DB_PATH", "/state/notify.db")
-ALLOWED = {x.strip() for x in E("STATUS_ALLOWED_USERS", "").split(",") if x.strip()} | {
-    p.split("=", 1)[1].strip() for p in E("REQUESTER_TELEGRAM", "").split(",") if "=" in p}
-BOT_NAME = {"username": ""}
 # "Só filmes e séries": no WhatsApp, para todo mundo menos o Ian (livros e música são de uso particular dele).
 # Cada pergunta roda na sua própria thread, então o modo vale só para ela.
 _ctx = threading.local()
+SO_IAN_TOOLS = {"status_livro", "status_musica"}
 
 
 def so_video():
     return getattr(_ctx, "so_video", False)
-# Agente do homelab (pve-host/telegram-agent): mensagens dos AGENT_ADMINS no tópico AGENT_THREAD
-# (Homelab) e cliques nos botões "ag:…" vão para o Claude Code no pve em vez da central de status.
-AGENT_URL, AGENT_TOKEN = E("AGENT_URL", "").rstrip("/"), E("AGENT_TOKEN", "")
-AGENT_THREAD = E("AGENT_THREAD", "25")
-AGENT_ADMINS = {x.strip() for x in E("AGENT_ADMINS", "").split(",") if x.strip()}
+
 
 BOOK_STATUS = {"pending": "na fila para buscar", "searching": "procurando", "not_found": "não encontrado",
                "downloading": "baixando", "processing": "importando", "completed": "disponível",
@@ -54,40 +36,7 @@ BOOK_STATUS = {"pending": "na fila para buscar", "searching": "procurando", "not
 SERIES_STATUS = {"continuing": "em exibição", "ended": "encerrada", "upcoming": "ainda não estreou"}
 
 
-# ---------------------------------------------------------------- estado
-def db():
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    return c
-
-
-def init_db():
-    with db() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")  # usado por common.kv_*
-        c.execute("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY, type TEXT, title TEXT, status TEXT, at REAL)")
-
-
-def known_chats():
-    try:
-        with db() as c:
-            return [dict(r) for r in c.execute("SELECT * FROM chat ORDER BY at DESC")]
-    except sqlite3.OperationalError:
-        return []
-
-
 # ---------------------------------------------------------------- busca por título
-_cache = {}
-
-
-def cached(key, fn, ttl=300):
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < ttl:
-        return hit[1]
-    val = fn()
-    _cache[key] = (time.time(), val)
-    return val
-
-
 NUMS = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "um": "1", "dois": "2", "tres": "3", "quatro": "4",
         "one": "1", "two": "2", "three": "3", "four": "4"}
 
@@ -132,41 +81,38 @@ def strong(items, query, names):
     return bool(items) and score(norm(query), names(items[0])) >= 0.85
 
 
+NAO_ACHEI = "Não achei"
+
+
 def not_found(kind, titulo, near, look):
     """Nada bateu bem: lista os parecidos da biblioteca e o que existe no TMDB/TVDB para pedir."""
     app, base = ("Radarr", "TMDB") if kind == "filme" else ("Sonarr", "TVDB")
-    msg = [f"Não achei {'o filme' if kind == 'filme' else 'a série'} '{titulo}' no {app}."]
+    msg = [f"{NAO_ACHEI} {'o filme' if kind == 'filme' else 'a série'} '{titulo}' no {app}."]
     if near:
         msg.append("Parecidos que estão na biblioteca: " + "; ".join(f"{i['title']} ({i.get('year')})" for i in near))
     if look:
         msg.append(f"No {base} existe: " + "; ".join(f"{i.get('title')} ({i.get('year')})" for i in look[:3])
-                   + f". Para pedir: {SEERR_PUBLIC}")
+                   + f". Para pedir: {apis.SEERR_PUBLIC}")
     return "\n".join(msg)
 
 
 def ago_or_when(iso):
     if not iso:
         return ""
-    try:
-        d = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    d = parse_iso(iso)
+    if not d:
         return iso
+    d = d.astimezone()
     return d.strftime("%d/%m/%Y %H:%M") if d.hour or d.minute else d.strftime("%d/%m/%Y")
 
 
 def is_past(iso):
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00")) < datetime.now(timezone.utc)
-    except Exception:
-        return False
+    d = parse_iso(iso)
+    return bool(d) and d < datetime.now(timezone.utc)
 
 
-def arr(base, key, path):
-    return http("GET", f"{base}/api/v3/{path}", {"X-Api-Key": key}, timeout=30)
-
-
-def queue_of(base, key, extra):
-    res = arr(base, key, f"queue?pageSize=500&{extra}")
+def queue_of(arr, extra):
+    res = arr(f"queue?pageSize=500&{extra}")
     return res.get("records", []) if isinstance(res, dict) else res
 
 
@@ -189,37 +135,24 @@ def fmt_queue(q):
     return line
 
 
-def pending_subs(kind, parent_id):
-    try:
-        with db() as c:
-            return [dict(r) for r in c.execute(
-                "SELECT * FROM item WHERE kind=? AND parent_id=? AND sent_at IS NULL", (kind, parent_id))]
-    except sqlite3.OperationalError:
-        return []
-
-
-def jf_search(title):
-    return f"{JELLYFIN_PUBLIC}/web/#/search?query={urllib.parse.quote(title or '')}"
-
-
 # ---------------------------------------------------------------- ferramentas
 def status_filme(titulo):
-    movies = cached("radarr", lambda: arr(RADARR, RADARR_KEY, "movie"))
+    movies = cached("radarr", lambda: apis.radarr("movie"))
     names = lambda m: [m.get("title"), m.get("originalTitle")] + [a.get("title") for a in m.get("alternateTitles") or []]  # noqa: E731
     hits = find(movies, titulo, names)
     if not strong(hits, titulo, names):
         try:
-            look = arr(RADARR, RADARR_KEY, f"movie/lookup?term={urllib.parse.quote(titulo)}")[:3]
+            look = apis.radarr(f"movie/lookup?term={urllib.parse.quote(titulo)}")[:3]
         except Exception:
             look = []
         have = {m["tmdbId"] for m in movies}
         return not_found("filme", titulo, hits, [x for x in look if x.get("tmdbId") not in have])
     out = []
-    queue = queue_of(RADARR, RADARR_KEY, "includeMovie=false")
+    queue = queue_of(apis.radarr, "includeMovie=false")
     for m in hits:
         lines = [f"🎬 {m['title']} ({m.get('year')})"]
         qs = [q for q in queue if q.get("movieId") == m["id"]]
-        pend = pending_subs("movie", m["id"])
+        pend = disponivel.pendentes("movie", m["id"])
         if m.get("hasFile"):
             if pend:
                 lines.append("Baixado e importado; esperando legenda em português (o aviso sai quando legendar"
@@ -227,7 +160,7 @@ def status_filme(titulo):
             else:
                 lines.append("✅ Disponível no Jellyfin.")
             try:
-                b = http("GET", f"{BAZARR}/api/movies?radarrid[]={m['id']}", {"X-API-KEY": BAZARR_KEY}).get("data", [])
+                b = apis.bazarr("movies", {"radarrid[]": m["id"]}).get("data", [])
                 if b:
                     miss = [s.get("name") or s.get("code2") for s in b[0].get("missing_subtitles") or []]
                     have = [s.get("name") or s.get("code2") for s in b[0].get("subtitles") or [] if s.get("path")]
@@ -238,7 +171,7 @@ def status_filme(titulo):
             q = (m.get("movieFile") or {}).get("quality", {}).get("quality", {}).get("name")
             if q:
                 lines.append(f"Qualidade: {q}")
-            lines.append(f"Link: {jf_search(m['title'])}")
+            lines.append(f"Link: {apis.jellyfin_search(m['title'])}")
         elif qs:
             lines += [f"Download: {fmt_queue(q)}" for q in qs]
         else:
@@ -259,17 +192,17 @@ def status_filme(titulo):
 
 
 def status_serie(titulo, temporada=None):
-    series = cached("sonarr", lambda: arr(SONARR, SONARR_KEY, "series"))
+    series = cached("sonarr", lambda: apis.sonarr("series"))
     names = lambda s: [s.get("title"), s.get("sortTitle")] + [a.get("title") for a in s.get("alternateTitles") or []]  # noqa: E731
     hits = find(series, titulo, names)
     if not strong(hits, titulo, names):
         try:
-            look = arr(SONARR, SONARR_KEY, f"series/lookup?term={urllib.parse.quote(titulo)}")[:3]
+            look = apis.sonarr(f"series/lookup?term={urllib.parse.quote(titulo)}")[:3]
         except Exception:
             look = []
         have = {s["tvdbId"] for s in series}
         return not_found("serie", titulo, hits, [x for x in look if x.get("tvdbId") not in have])
-    queue = queue_of(SONARR, SONARR_KEY, "includeEpisode=true")
+    queue = queue_of(apis.sonarr, "includeEpisode=true")
     out = []
     for s in hits[:2]:
         st = s.get("statistics") or {}
@@ -297,7 +230,7 @@ def status_serie(titulo, temporada=None):
             lines.append(f"Próximo episódio: {ago_or_when(s['nextAiring'])}")
         if temporada is not None:
             try:
-                eps = arr(SONARR, SONARR_KEY, f"episode?seriesId={s['id']}&seasonNumber={int(temporada)}")
+                eps = apis.sonarr(f"episode?seriesId={s['id']}&seasonNumber={int(temporada)}")
                 miss = [e for e in eps if not e.get("hasFile") and e.get("airDateUtc") and is_past(e["airDateUtc"])]
                 fut = [e for e in eps if e.get("airDateUtc") and not is_past(e["airDateUtc"])]
                 if miss:
@@ -313,18 +246,18 @@ def status_serie(titulo, temporada=None):
             lines.append(f"Baixando S{ep.get('seasonNumber', 0):02d}E{ep.get('episodeNumber', 0):02d}: {fmt_queue(q)}")
         if len(qs) > 8:
             lines.append(f"… e mais {len(qs) - 8} na fila")
-        pend = pending_subs("ep", s["id"])
+        pend = disponivel.pendentes("ep", s["id"])
         if pend:
             lines.append("Importados esperando legenda PT: " + ", ".join(
                 f"S{p['season']:02d}E{p['number']:02d}" for p in pend[:10]))
-        lines.append(f"Link: {jf_search(s['title'])}")
+        lines.append(f"Link: {apis.jellyfin_search(s['title'])}")
         out.append("\n".join(lines))
     return "\n\n".join(out)
 
 
 def shelfarr_requests():
-    return http("GET", f"{SHELFARR}/api/v1/requests?limit=100",
-                {"Authorization": f"Bearer {SHELFARR_KEY}"}).get("requests", [])
+    return http("GET", f"{apis.SHELFARR_URL}/api/v1/requests?limit=100",
+                {"Authorization": f"Bearer {apis.SHELFARR_KEY}"}).get("requests", [])
 
 
 def fmt_book(r):
@@ -340,7 +273,7 @@ def fmt_book(r):
 
 
 def status_livro(busca):
-    if not SHELFARR_KEY:
+    if not apis.SHELFARR_KEY:
         return "Shelfarr não configurado (falta SHELFARR_API_TOKEN)."
     reqs = cached("shelfarr", shelfarr_requests, ttl=60)
     hits = find(reqs, busca, lambda r: [(r.get("book") or {}).get("title"), (r.get("book") or {}).get("author"),
@@ -363,19 +296,19 @@ def status_musica(busca):
     for s in r.get("song", [])[:5]:
         lines.append(f"🎵 {s.get('artist')} — {s.get('title')} (álbum {s.get('album')})")
     return "\n".join(lines) or (f"Nada parecido com '{busca}' na biblioteca do Navidrome (pode ainda estar baixando "
-                                f"no DroppedNeedle: {DN_PUBLIC}/search?q={urllib.parse.quote(busca)}).")
+                                f"no DroppedNeedle: {apis.DN_PUBLIC}/search?q={urllib.parse.quote(busca)}).")
 
 
 def fila_downloads():
     lines = []
     try:
-        for q in queue_of(RADARR, RADARR_KEY, "includeMovie=true"):
+        for q in queue_of(apis.radarr, "includeMovie=true"):
             lines.append(f"🎬 {(q.get('movie') or {}).get('title') or q.get('title')}: {fmt_queue(q)}")
     except Exception as e:
         lines.append(f"(Radarr indisponível: {e})")
     try:
         by = {}
-        for q in queue_of(SONARR, SONARR_KEY, "includeSeries=true&includeEpisode=true"):
+        for q in queue_of(apis.sonarr, "includeSeries=true&includeEpisode=true"):
             by.setdefault((q.get("series") or {}).get("title") or q.get("title"), []).append(q)
         for title, qs in by.items():
             eps = ", ".join(f"S{(q.get('episode') or {}).get('seasonNumber', 0):02d}E"
@@ -383,39 +316,28 @@ def fila_downloads():
             lines.append(f"📺 {title} ({eps}{'…' if len(qs) > 6 else ''}): {fmt_queue(qs[0])}")
     except Exception as e:
         lines.append(f"(Sonarr indisponível: {e})")
-    if SHELFARR_KEY and not so_video():
+    if apis.SHELFARR_KEY and not so_video():
         try:
             for r in shelfarr_requests():
                 if r.get("status") in ("pending", "searching", "downloading", "processing") or r.get("attention_needed"):
                     lines.append(fmt_book(r))
         except Exception as e:
             lines.append(f"(Shelfarr indisponível: {e})")
-    try:
-        with db() as c:
-            pend = [dict(x) for x in c.execute("SELECT * FROM item WHERE sent_at IS NULL ORDER BY imported_at")]
-        if pend:
-            names = {}
-            for p in pend:
-                names.setdefault(p["title"], []).append(p)
-            lines.append("⏳ Importados esperando legenda PT: " + "; ".join(
-                f"{t} ({len(v)} ep.)" if v[0]["kind"] == "ep" else t for t, v in names.items()))
-    except sqlite3.OperationalError:
-        pass
+    pend = disponivel.pendentes()
+    if pend:
+        names = {}
+        for p in pend:
+            names.setdefault(p["title"], []).append(p)
+        lines.append("⏳ Importados esperando legenda PT: " + "; ".join(
+            f"{t} ({len(v)} ep.)" if v[0]["kind"] == "ep" else t for t, v in names.items()))
     return "\n".join(lines) or "Nada baixando nem esperando legenda agora."
 
 
 def recentes(dias=3):
     since = time.time() - float(dias) * 86400
     lines = []
-    with db() as c:
-        rows = [dict(r) for r in c.execute("SELECT * FROM item WHERE sent_at >= ? ORDER BY sent_at DESC", (since,))]
-        try:
-            if so_video():
-                raise sqlite3.OperationalError("só filmes e séries")
-            albums = [dict(r) for r in c.execute(
-                "SELECT * FROM album WHERE sent_at >= ? AND first_seen < sent_at ORDER BY sent_at DESC", (since,))]
-        except sqlite3.OperationalError:
-            albums = []
+    rows = disponivel.avisados_desde(since)
+    albums = [] if so_video() else musica.avisados_desde(since)
     seen = {}
     for r in rows:
         seen.setdefault((r["kind"], r["title"]), []).append(r)
@@ -463,13 +385,14 @@ Hoje é {hoje}. Use SEMPRE as ferramentas para responder; nunca invente status, 
 
 
 def llm(question):
-    tools = [{"type": "function", "function": {"name": n, "description": d,
-                                                "parameters": {"type": "object", "properties": p, "required": r}}}
-             for n, (_, d, p, r) in TOOLS.items()]
+    allowed = [n for n in TOOLS if not (so_video() and n in SO_IAN_TOOLS)]
+    tools = [{"type": "function", "function": {"name": n, "description": TOOLS[n][1],
+                                                "parameters": {"type": "object", "properties": TOOLS[n][2],
+                                                               "required": TOOLS[n][3]}}}
+             for n in allowed]
     msgs = [{"role": "system", "content": SYSTEM.format(hoje=time.strftime("%d/%m/%Y %H:%M"))},
             {"role": "user", "content": question}]
     if so_video():
-        tools = [t for t in tools if t["function"]["name"] not in ("status_livro", "status_musica")]
         msgs[0]["content"] += ("\n- Aqui você só fala de FILMES e SÉRIES. Nunca mencione livros, audiolivros, "
                                "músicas ou álbuns; se perguntarem, diga que aqui é só filme e série.")
     for _ in range(6):
@@ -486,8 +409,7 @@ def llm(question):
                 args = json.loads(c["function"].get("arguments") or "{}")
             except ValueError:
                 args = {}
-            ok = name in TOOLS and not (so_video() and name in ("status_livro", "status_musica"))
-            out = run_tool(name, args) if ok else f"ferramenta indisponível: {name}"
+            out = run_tool(name, args) if name in allowed else f"ferramenta indisponível: {name}"
             log.info("IA chamou %s(%s)", name, args)
             msgs.append({"role": "tool", "tool_call_id": c.get("id", name), "name": name, "content": out[:6000]})
     return ""
@@ -532,7 +454,7 @@ def fallback(question):
     parts = []
     for fn in (status_filme, status_serie):
         r = run_tool(fn.__name__, {"titulo": title})
-        if not r.startswith("Nenhum"):
+        if not r.startswith(NAO_ACHEI):
             parts.append(r)
     if so_video():
         return "\n\n".join(parts) or f"Não achei '{title}' como filme nem como série."
@@ -592,146 +514,3 @@ def _answer(text):
         except Exception as e:
             log.warning("IA falhou (%s), respondendo sem IA", e)
     return fallback(text)
-
-
-# ---------------------------------------------------------------- Telegram
-def reply(chat_id, msg_id, text, thread=None):
-    for i in range(0, max(len(text), 1), 4000):
-        body = {"chat_id": chat_id, "text": text[i:i + 4000] or "…",
-                "reply_parameters": {"message_id": msg_id, "allow_sending_without_reply": True},
-                "link_preview_options": {"is_disabled": True}}
-        if thread:
-            body["message_thread_id"] = int(thread)
-        tg("sendMessage", body)
-
-
-def maybe_adopt(chat):
-    """Grupo com Tópicos onde o bot é admin vira a central (se ainda não há uma): cria os 5 tópicos."""
-    if forum_id() or chat.get("type") != "supergroup" or not chat.get("is_forum"):
-        return False
-    try:
-        me = tg("getChatMember", {"chat_id": chat["id"], "user_id": int(TG_TOKEN.split(":")[0])})["result"]
-    except Exception as e:
-        log.warning("getChatMember: %s", e)
-        return False
-    if me.get("status") != "administrator":
-        log.info("grupo-fórum '%s' visto, mas o bot ainda não é admin", chat.get("title"))
-        return False
-    kv_set("forum_id", chat["id"])
-    log.info("central adotada: grupo-fórum '%s' (id %s)", chat.get("title"), chat["id"])
-    for kind in TOPICS:
-        topic_id(kind)
-    st = topic_id("status", create=False)
-    if st:
-        tg("sendMessage", {"chat_id": chat["id"], "message_thread_id": int(st), "text": "Central de status pronta. " + HELP})
-    return True
-
-
-def to_agent(u):
-    """Repassa o update ao agente no pve. True = era para o agente (repassado ou avisado do erro)."""
-    if not (AGENT_URL and AGENT_TOKEN):
-        return False
-    cq = u.get("callback_query")
-    if cq:
-        if not (cq.get("data") or "").startswith("ag:"):
-            return False
-    else:
-        m = u.get("message") or {}
-        if not (m.get("is_topic_message") and str(m.get("message_thread_id")) == AGENT_THREAD
-                and str(m.get("chat", {}).get("id")) == str(forum_id())
-                and str((m.get("from") or {}).get("id")) in AGENT_ADMINS):
-            return False
-    try:
-        http("POST", f"{AGENT_URL}/telegram?token={urllib.parse.quote(AGENT_TOKEN)}", body=u, timeout=15)
-    except Exception as e:
-        log.warning("agente do homelab: %s", e)
-        if cq:
-            tg("answerCallbackQuery", {"callback_query_id": cq["id"], "text": "Agente fora do ar"})
-        else:
-            reply(m["chat"]["id"], m["message_id"], f"⚠️ O agente no pve não respondeu ({e}).", AGENT_THREAD)
-    return True
-
-
-def handle(u):
-    if to_agent(u):
-        return
-    if "my_chat_member" in u:  # bot adicionado/removido de um canal ou grupo: guarda o id
-        m = u["my_chat_member"]
-        ch, st = m["chat"], m["new_chat_member"]["status"]
-        with db() as c:
-            c.execute("INSERT INTO chat VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET type=excluded.type,"
-                      " title=excluded.title, status=excluded.status, at=excluded.at",
-                      (ch["id"], ch.get("type"), ch.get("title") or ch.get("username"), st, time.time()))
-        log.info("bot agora é '%s' em %s '%s' (id %s, fórum %s)", st, ch.get("type"), ch.get("title"), ch["id"],
-                 ch.get("is_forum", False))
-        maybe_adopt(ch)
-        return
-    m = u.get("channel_post") or u.get("message")
-    if not m:
-        return
-    chat, frm = m["chat"], m.get("from") or {}
-    cid = str(chat["id"])
-    if m.get("migrate_to_chat_id"):  # grupo comum virou supergrupo (ao ligar Tópicos): id novo
-        log.info("grupo '%s' migrou para o id %s", chat.get("title"), m["migrate_to_chat_id"])
-        return
-    if cid != forum_id() and chat.get("is_forum"):
-        maybe_adopt(chat)
-    text = m.get("text")
-    if not text:
-        return
-    mentioned = text.startswith("/") or bool(BOT_NAME["username"] and f"@{BOT_NAME['username'].lower()}" in text.lower())
-    thread = m.get("message_thread_id") if m.get("is_topic_message") else None
-    if "channel_post" in u:
-        if cid != CHANNELS["status"]:
-            return
-    elif chat["type"] == "private":
-        if str(frm.get("id")) not in ALLOWED:
-            log.info("mensagem privada de usuário não autorizado %s (%s)", frm.get("id"), frm.get("first_name"))
-            reply(chat["id"], m["message_id"], f"Não autorizado. Peça para incluir seu id {frm.get('id')}.")
-            return
-    elif cid == forum_id():
-        # no tópico Status responde tudo; nos outros tópicos só comando ou menção
-        if str(thread or "") != str(topic_id("status", create=False)) and not mentioned:
-            return
-    elif cid not in (TG_GROUP, CHANNELS["status"]):
-        return
-    if BOT_NAME["username"]:
-        text = re.sub(rf"@{BOT_NAME['username']}\b", "", text, flags=re.I).strip()
-    if not text:
-        return
-    log.info("pergunta (%s): %s", chat.get("title") or frm.get("first_name"), text)
-    try:
-        tg("sendChatAction", {"chat_id": chat["id"], "action": "typing", **({"message_thread_id": thread} if thread else {})})
-    except Exception:
-        pass
-    try:
-        out = answer(text)
-    except Exception as e:
-        log.exception("status: %s", e)
-        out = f"Deu erro ao consultar: {e}"
-    reply(chat["id"], m["message_id"], out, thread)
-
-
-def worker():
-    if not TG_TOKEN or E("TELEGRAM_OFF") == "1":  # grupo do Telegram desativado em 25/11/2026 (tudo no WhatsApp)
-        log.info("status: Telegram desligado (TELEGRAM_OFF=1)")
-        return
-    init_db()
-    try:
-        BOT_NAME["username"] = tg("getMe")["result"]["username"]
-    except Exception as e:
-        log.warning("getMe: %s", e)
-    log.info("status: ouvindo o Telegram (IA %s, central %s)", LLM_MODEL if LLM_URL and LLM_KEY else "desligada",
-             f"grupo-fórum {forum_id()}" if forum_id() else "ainda sem grupo-fórum")
-    offset = int(kv_get("tg_offset", "0"))
-    while True:
-        try:
-            res = tg("getUpdates", {"offset": offset, "timeout": 50,
-                                    "allowed_updates": ["message", "channel_post", "my_chat_member", "callback_query"]}, timeout=70)
-            for u in res.get("result", []):
-                offset = u["update_id"] + 1
-                kv_set("tg_offset", offset)
-                threading.Thread(target=handle, args=(u,), daemon=True).start()
-        except Exception as e:
-            log.warning("getUpdates: %s", e)
-            time.sleep(10)

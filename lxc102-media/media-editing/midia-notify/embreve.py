@@ -10,35 +10,22 @@ GET /embreve (sem token: só títulos e capas, usado pelo Kodi na rede de casa) 
 import time
 from datetime import datetime, timedelta, timezone
 
-from common import E, http, log
+import apis
+from common import E, log, parse_iso
 
-SONARR, SONARR_KEY = E("SONARR_URL", "http://sonarr:8989"), E("SONARR_API_KEY", "")
-RADARR, RADARR_KEY = E("RADARR_URL", "http://radarr:7878"), E("RADARR_API_KEY", "")
-SEERR, SEERR_KEY = E("SEERR_URL", "http://seerr:5055"), E("SEERR_API_KEY", "")
 DIAS_FILME = int(E("EMBREVE_DIAS_FILME", "7"))
 DIAS_SERIE = int(E("EMBREVE_DIAS_SERIE", "7"))
 _cache = {"at": 0, "data": None}
 
 
 def _img(images, kind):
-    for i in images or []:
-        if i.get("coverType") == kind:
-            return i.get("remoteUrl") or i.get("url") or ""
-    return ""
-
-
-def _dt(s):
-    try:
-        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
+    return apis.image(images, kind) or ""
 
 
 def pedidos():
     """tmdbIds (filmes) e tvdbIds (séries) com pedido no Seerr que não foi recusado."""
-    res = http("GET", f"{SEERR}/api/v1/request?take=1000&filter=all&sort=added", {"X-Api-Key": SEERR_KEY}, timeout=30)
     f, s = set(), set()
-    for r in res.get("results", []):
+    for r in apis.seerr_requests():
         m = r.get("media") or {}
         if r.get("status") == 3:  # recusado
             continue
@@ -52,15 +39,14 @@ def pedidos():
 def filmes(pedidos_f):
     hoje = datetime.now(timezone.utc)
     fim = hoje + timedelta(days=DIAS_FILME)
-    res = http("GET", f"{RADARR}/api/v3/calendar?unmonitored=false&start={hoje:%Y-%m-%d}&end={fim:%Y-%m-%d}",
-               {"X-Api-Key": RADARR_KEY}, timeout=30)
+    res = apis.radarr(f"calendar?unmonitored=false&start={hoje:%Y-%m-%d}&end={fim:%Y-%m-%d}")
     out = []
     for m in res or []:
         if m.get("hasFile") or int(m.get("tmdbId") or 0) not in pedidos_f:
             continue
         datas = []
         for campo, rotulo in (("physicalRelease", "mídia física"), ("digitalRelease", "digital")):
-            d = _dt(m.get(campo)) if m.get(campo) else None
+            d = parse_iso(m.get(campo)) if m.get(campo) else None
             if d and hoje - timedelta(days=1) <= d <= fim:
                 datas.append((d, rotulo))
         if not datas:
@@ -75,8 +61,7 @@ def filmes(pedidos_f):
 def series(pedidos_s):
     hoje = datetime.now(timezone.utc)
     fim = hoje + timedelta(days=DIAS_SERIE)
-    res = http("GET", f"{SONARR}/api/v3/calendar?unmonitored=false&includeSeries=true"
-               f"&start={hoje:%Y-%m-%d}&end={fim:%Y-%m-%d}", {"X-Api-Key": SONARR_KEY}, timeout=30)
+    res = apis.sonarr(f"calendar?unmonitored=false&includeSeries=true&start={hoje:%Y-%m-%d}&end={fim:%Y-%m-%d}")
     prox = {}
     for e in res or []:
         if e.get("hasFile") or not e.get("airDateUtc"):
@@ -89,7 +74,7 @@ def series(pedidos_s):
         s = e.get("series") or {}
         if int(s.get("tvdbId") or 0) not in pedidos_s:
             continue
-        d = _dt(e["airDateUtc"]).astimezone()
+        d = parse_iso(e["airDateUtc"]).astimezone()
         out.append({"tipo": "serie", "titulo": s.get("title"), "ano": s.get("year"), "data": d.date().isoformat(),
                     "episodio": f"T{e.get('seasonNumber', 0)}E{e.get('episodeNumber', 0):02d}",
                     "nome_episodio": e.get("title") or "", "sinopse": e.get("overview") or s.get("overview") or "",

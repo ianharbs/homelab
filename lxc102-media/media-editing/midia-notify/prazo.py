@@ -9,73 +9,55 @@ no Seerr (pode ser pedida de novo).
 Sem prazo quando: ninguém pediu pelo Seerr (adicionado à mão); Ian/Ana também pediram; ou o item já estava
 no Radarr/Sonarr antes do pedido (ex.: pediram a T3 de uma série que o Ian já tinha — apagar levaria tudo).
 """
-import sqlite3
 import time
-from datetime import datetime
 
-from common import DB_PATH, E, http, log
+import apis
+import avisos
+from common import E, db as _open, log, parse_iso
+import pessoas
+import whatsapp
 
-SONARR, SONARR_KEY = E("SONARR_URL", "http://sonarr:8989"), E("SONARR_API_KEY", "")
-RADARR, RADARR_KEY = E("RADARR_URL", "http://radarr:7878"), E("RADARR_API_KEY", "")
-SEERR, SEERR_KEY = E("SEERR_URL", "http://seerr:5055"), E("SEERR_API_KEY", "")
 SEM_PRAZO = {x.strip().lower() for x in E("PRAZO_SEM_PRAZO", "ianharbs,anapgo").split(",") if x.strip()}
 DIAS = {"movie": int(E("PRAZO_DIAS_FILME", "7")), "series": int(E("PRAZO_DIAS_SERIE", "30"))}
 AVISO_DIAS = float(E("PRAZO_AVISO_DIAS", "2"))
 APAGAR = E("PRAZO_APAGAR", "1") == "1"  # 0 = só avisa, não apaga (modo de teste)
+SCHEMA = """CREATE TABLE IF NOT EXISTS prazo (
+    kind TEXT NOT NULL,            -- 'movie' | 'series'
+    arr_id INTEGER NOT NULL,       -- radarr movieId | sonarr seriesId
+    title TEXT, provider TEXT, users TEXT, dias INTEGER,
+    expires_at REAL NOT NULL, warned INTEGER DEFAULT 0, kept INTEGER DEFAULT 0, removed_at REAL,
+    PRIMARY KEY (kind, arr_id))"""
 
 
 def db():
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    c.execute("""CREATE TABLE IF NOT EXISTS prazo (
-        kind TEXT NOT NULL,            -- 'movie' | 'series'
-        arr_id INTEGER NOT NULL,       -- radarr movieId | sonarr seriesId
-        title TEXT, provider TEXT, users TEXT, dias INTEGER,
-        expires_at REAL NOT NULL, warned INTEGER DEFAULT 0, kept INTEGER DEFAULT 0, removed_at REAL,
-        PRIMARY KEY (kind, arr_id))""")
-    return c
+    return _open(SCHEMA)
 
 
-def _ts(iso):
-    try:
-        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
-    except ValueError:
+def dias_se_aprovado(usuario, media_type):
+    """Quantos dias o pedido de `usuario` fica no catálogo (media_type 'tv' | 'movie'), ou None se não tem prazo."""
+    if (usuario or "").lower() in SEM_PRAZO:
         return None
-
-
-def _seerr_requests_for(provider):
-    prov, pid = provider.split(":")
-    res = http("GET", f"{SEERR}/api/v1/request?take=1000&filter=all&sort=added", {"X-Api-Key": SEERR_KEY}, timeout=30)
-    out = []
-    for r in res.get("results", []):
-        m = r.get("media") or {}
-        if r.get("status") != 3 and str(m.get(f"{prov}Id")) == pid:  # 3 = recusado
-            out.append(r)
-    return out
-
-
-def _user(r):
-    u = r.get("requestedBy") or {}
-    return (u.get("jellyfinUsername") or u.get("username") or u.get("email") or "").lower()
+    return DIAS["series" if media_type == "tv" else "movie"]
 
 
 def avaliar(head):
-    """Prazo deste aviso, ou None se não tem prazo. head = 1º item do aviso (notify.item)."""
-    if not (SEERR_KEY and head.get("provider")) or head.get("kind") not in ("ep", "movie"):
+    """Prazo deste aviso, ou None se não tem prazo. head = 1º item do aviso (tabela item)."""
+    if not (apis.SEERR_KEY and head.get("provider")) or head.get("kind") not in ("ep", "movie"):
         return None
     kind = "series" if head["kind"] == "ep" else "movie"
     try:
-        reqs = _seerr_requests_for(head["provider"])
+        reqs = apis.seerr_requests_for(head["provider"])
         if not reqs:
             return None
-        users = sorted({_user(r) for r in reqs if _user(r)})
+        users = sorted({apis.request_login(r) for r in reqs if apis.request_login(r)})
         if not users or set(users) & SEM_PRAZO:
             return None
-        base, key, path = (SONARR, SONARR_KEY, "series") if kind == "series" else (RADARR, RADARR_KEY, "movie")
-        added = _ts(http("GET", f"{base}/api/v3/{path}/{head['parent_id']}", {"X-Api-Key": key}).get("added"))
-        first_req = min(t for t in (_ts(r.get("createdAt")) for r in reqs) if t)
-        if added and added < first_req - 86400:
-            log.info("prazo: %s já estava no %s antes do pedido — sem prazo", head.get("title"), path)
+        arr = apis.sonarr if kind == "series" else apis.radarr
+        added = parse_iso(arr(f"{'series' if kind == 'series' else 'movie'}/{head['parent_id']}").get("added"))
+        first_req = min(t for t in (parse_iso(r.get("createdAt")) for r in reqs) if t)
+        if added and added.timestamp() < first_req.timestamp() - 86400:
+            log.info("prazo: %s já estava no %s antes do pedido — sem prazo", head.get("title"),
+                     "Sonarr" if kind == "series" else "Radarr")
             return None
     except Exception as e:
         log.warning("prazo: não consegui avaliar %s (%s) — sem prazo", head.get("title"), e)
@@ -119,41 +101,38 @@ def listar():
 
 def _apagar(r):
     if r["kind"] == "series":
-        http("DELETE", f"{SONARR}/api/v3/series/{r['arr_id']}?deleteFiles=true&addImportListExclusion=false",
-             {"X-Api-Key": SONARR_KEY}, timeout=120)
+        apis.sonarr(f"series/{r['arr_id']}?deleteFiles=true&addImportListExclusion=false", "DELETE", timeout=120)
     else:
-        http("DELETE", f"{RADARR}/api/v3/movie/{r['arr_id']}?deleteFiles=true&addImportExclusion=false",
-             {"X-Api-Key": RADARR_KEY}, timeout=120)
+        apis.radarr(f"movie/{r['arr_id']}?deleteFiles=true&addImportExclusion=false", "DELETE", timeout=120)
     try:  # libera no Seerr (volta a poder ser pedido)
-        for req in _seerr_requests_for(r["provider"]):
+        for req in apis.seerr_requests_for(r["provider"]):
             mid = (req.get("media") or {}).get("id")
             if mid:
-                http("DELETE", f"{SEERR}/api/v1/media/{mid}", {"X-Api-Key": SEERR_KEY})
+                apis.seerr(f"/media/{mid}", "DELETE")
                 break
     except Exception as e:
         log.warning("prazo: Seerr não liberou %s: %s", r["title"], e)
 
 
 def tick():
-    import aprovacoes  # aqui para evitar import circular
-    from whatsapp import mencao, post
     now = time.time()
     with db() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM prazo WHERE removed_at IS NULL AND kept=0")]
     for r in rows:
         when = time.strftime("%d/%m", time.localtime(r["expires_at"]))
-        group = "series" if r["kind"] == "series" else "filmes"
-        quem = " e ".join(mencao(u) for u in (r["users"] or "").split(",") if u)
+        quem = " e ".join(pessoas.mencao(u) for u in (r["users"] or "").split(",") if u)
         if not r["warned"] and r["expires_at"] - now <= AVISO_DIAS * 86400:
-            post(group, f"⏳ <b>{r['title']}</b> sai do catálogo em <b>{when}</b>."
-                        + (f"\n🙋 Pedido por {quem}" if quem else ""))
-            aprovacoes.aviso_prazo(r, when)
+            avisos.post("series" if r["kind"] == "series" else "filmes",
+                        f"⏳ <b>{r['title']}</b> sai do catálogo em <b>{when}</b>." + (f"\n🙋 Pedido por {quem}" if quem else ""))
+            whatsapp.post("aprovacoes", f"⏳ <b>{r['title']}</b> (pedido por {r['users']}) sai do catálogo em <b>{when}</b>.\n"
+                                        f"Responda <b>manter</b> para ficar de vez.",
+                          dados={"tipo": "prazo", "kind": r["kind"], "arr_id": r["arr_id"], "title": r["title"]})
             with db() as c:
                 c.execute("UPDATE prazo SET warned=1 WHERE kind=? AND arr_id=?", (r["kind"], r["arr_id"]))
         if r["expires_at"] <= now:
             # alguém da casa pode ter pedido no meio do caminho
             try:
-                if {_user(x) for x in _seerr_requests_for(r["provider"])} & SEM_PRAZO:
+                if {apis.request_login(x) for x in apis.seerr_requests_for(r["provider"])} & SEM_PRAZO:
                     manter(r["kind"], r["arr_id"])
                     continue
             except Exception as e:
@@ -166,17 +145,16 @@ def tick():
                 _apagar(r)
             except Exception as e:
                 log.error("prazo: falhou ao apagar %s: %s", r["title"], e)
-                aprovacoes.avisar(f"⚠️ Não consegui tirar <b>{r['title']}</b> do catálogo: {e}")
+                whatsapp.post("aprovacoes", f"⚠️ Não consegui tirar <b>{r['title']}</b> do catálogo: {e}")
                 continue
             with db() as c:
                 c.execute("UPDATE prazo SET removed_at=? WHERE kind=? AND arr_id=?", (now, r["kind"], r["arr_id"]))
             log.info("prazo: %s removido (%s dias)", r["title"], r["dias"])
-            aprovacoes.avisar(f"🗑️ <b>{r['title']}</b> saiu do catálogo (prazo de {r['dias']} dias, pedido por "
-                              f"{r['users']}).")
+            whatsapp.post("aprovacoes", f"🗑️ <b>{r['title']}</b> saiu do catálogo (prazo de {r['dias']} dias, pedido por "
+                                        f"{r['users']}).")
 
 
 def worker():
-    db().close()
     while True:
         try:
             tick()

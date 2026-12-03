@@ -6,14 +6,16 @@ Discografia vem da API pública do Deezer (sem chave). Avisa álbum/EP (RELEASE_
 com data de lançamento nos últimos RELEASE_RECENT_DAYS (ou futura: "lança em"). O resto da discografia
 é marcado como visto na 1ª consulta do artista, sem aviso.
 """
-import sqlite3
 import time
+import urllib.error
 import urllib.parse
 from collections import Counter
 from datetime import date, timedelta
 
+import apis
+import avisos
+from common import E, db as _open, esc, http, log, norm
 import musica
-from common import DB_PATH, E, dn_album_link, esc, http, log, norm, post
 
 POLL_H = float(E("RELEASE_POLL_HOURS", "12"))
 TOP = int(E("RELEASE_TOP_PLAYED", "30"))
@@ -23,21 +25,18 @@ TYPE_PT = {"album": "álbum", "ep": "EP", "single": "single", "compile": "colet�
 IGNORE = {"various artists", "varios artistas", "trilha sonora", "soundtrack"}
 
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS follow (
+    key TEXT PRIMARY KEY, name TEXT, mode TEXT,      -- mode: 'manual' | 'off' (só ajustes à mão)
+    at REAL);
+CREATE TABLE IF NOT EXISTS dz_artist (key TEXT PRIMARY KEY, name TEXT, dz_id INTEGER, checked REAL);
+CREATE TABLE IF NOT EXISTS dz_release (id INTEGER PRIMARY KEY, dz_artist INTEGER, title TEXT, rdate TEXT, rtype TEXT,
+    sent_at REAL);
+"""
+
+
 def db():
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    return c
-
-
-def init_db():
-    with db() as c:
-        c.execute("""CREATE TABLE IF NOT EXISTS follow (
-            key TEXT PRIMARY KEY, name TEXT, mode TEXT,      -- mode: 'manual' | 'off' (só ajustes à mão)
-            at REAL)""")
-        c.execute("""CREATE TABLE IF NOT EXISTS dz_artist (
-            key TEXT PRIMARY KEY, name TEXT, dz_id INTEGER, checked REAL)""")
-        c.execute("CREATE TABLE IF NOT EXISTS dz_release (id INTEGER PRIMARY KEY, dz_artist INTEGER, title TEXT,"
-                  " rdate TEXT, rtype TEXT, sent_at REAL)")
+    return _open(SCHEMA)
 
 
 def dz(path):
@@ -92,6 +91,30 @@ def deezer_id(key, name):
     return pick["id"] if pick else 0
 
 
+def dn_album_link(artist, title):
+    """Página do álbum no DroppedNeedle (/album/<release-group MusicBrainz>), onde se pede o download.
+    Álbum que o MusicBrainz ainda não tem (lançamento muito recente) cai na busca de álbuns do DN."""
+    t, a = (str(x).replace('"', " ").replace("\\", " ") for x in (title, artist))
+    q = f'releasegroup:"{t}" AND artist:"{a}"'
+    url = "https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=" + urllib.parse.quote(q)
+    try:
+        for tries in range(3):  # MusicBrainz: 1 pedido/s, 503 quando passa disso
+            try:
+                r = http("GET", url, headers={"User-Agent": "midia-notify/1.0 (homelab)"}, timeout=15)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 503 or tries == 2:
+                    raise
+                time.sleep(2)
+        for g in r.get("release-groups", []):
+            names = " ".join(norm(c.get("name")) for c in g.get("artist-credit", []) if isinstance(c, dict))
+            if g.get("score", 0) >= 90 and norm(g.get("title")) == norm(title) and norm(artist) in names:
+                return f"{apis.DN_PUBLIC}/album/{g['id']}"
+    except Exception as e:
+        log.warning("MusicBrainz %s — %s: %s", artist, title, e)
+    return f"{apis.DN_PUBLIC}/search/albums?q=" + urllib.parse.quote(f"{artist} {title}")
+
+
 def in_library(artist, title):
     try:
         r = musica.subsonic("search3", {"query": title, "albumCount": 10, "artistCount": 0, "songCount": 0})
@@ -121,7 +144,7 @@ def announce(artist, rel, why):
     else:
         lines.append(f'<a href="{esc(dn_album_link(artist, rel["title"]))}">⬇️ Pedir no DroppedNeedle</a>')
     lines.append(f'<a href="https://www.deezer.com/album/{rel["id"]}">🎧 Ver no Deezer</a>')
-    return post("musica", "\n".join(lines), photo=rel.get("cover_xl") or rel.get("cover_big"))
+    return avisos.post("musica", "\n".join(lines), photo=rel.get("cover_xl") or rel.get("cover_big"))
 
 
 def check_artist(key, name, why):
@@ -195,7 +218,6 @@ def cmd_list():
 def worker():
     if not (musica.ND_USER and musica.ND_PASS):
         return
-    init_db()
     time.sleep(60)
     while True:
         try:
