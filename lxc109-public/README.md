@@ -28,7 +28,7 @@ Cloudflare ── túnel próprio "ihome_viewer" (d570db09-…) ── cloudflar
    uma confirmação (POST). Não usa getUpdates porque o statusbot (CT 102) já faz polling desse bot.
 3. Aprovado → convite de uso único no Wizarr (7 dias, downloads) e o botão aparece na página de status.
 4. Conta criada no Wizarr → o app aplica no Jellyfin **só nessa conta**: Filmes+Séries+Desenhos+Coleções, download,
-   2 telas, sem Live TV/exclusão/compartilhamento, oculta no login. Avisa no Telegram.
+   2 telas, sem Live TV/exclusão/compartilhamento, oculta no login. Avisa no WhatsApp (grupo ✅ Aprovações, via midia-notify).
    O Wizarr importa todos os usuários do Jellyfin; o app guarda um *baseline* (Anapgo, ianharbs, jeffejh,
    robsonjfelicio) e só age em contas novas casadas com o `used_at` do convite.
 5. **Guardião de prioridade** (a cada 15 s): se ianharbs/Anapgo estão assistindo, convidados ficam com no

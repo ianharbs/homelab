@@ -11,7 +11,7 @@ Stacks:
 - `print3d-inventory` → inventree (:8090; server, worker, postgres 17, redis, caddy) — insumos, reposição, produtos com BOM.
   Segredos em `/opt/docker/inventree/inventree.env` (chmod 600, inclui a senha inicial do admin).
 - `print3d-calc`      → nginx (:8095) — calculadora de preço/orçamento; `/spoolman/` é proxy para o Spoolman.
-- `print3d-agents`   → print3d-agents (Python puro, sem porta) — agentes no Telegram (bot e grupo próprios do negócio):
+- `print3d-agents`   → print3d-agents (Python puro, sem porta) — agentes no WhatsApp (um grupo por agente na Comunidade "Impressão 3D"):
   Curador (Printables, filtro de licença comercial + IA), Custo (malha STL/3MF ou 3MF fatiado/G-code), Anunciante
   (rascunho ML/Shopee), Estoque (Spoolman+InvenTree → Vikunja Compras), Pedidos (texto livre → Vikunja), Gerente
   (relatório semanal), Atendente/pedidos do ML (ligam com ML_CLIENT_ID/SECRET/REFRESH_TOKEN). Tudo que sai para fora

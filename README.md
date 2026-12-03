@@ -87,7 +87,7 @@ pve3 · 192.168.10.4 · Xeon E5-2680 v4 · 32 GB · sem GPU
   │    ├── komodo             → komodo-core, komodo-ferretdb, komodo-postgres
   │    ├── monitor-home       → homepage (config versionada em homepage/, sem segredos)
   │    ├── monitor-media      → jellystat
-  │    ├── monitor-notify     → stack-watch (alertas do Komodo → Telegram)
+  │    ├── monitor-notify     → stack-watch (alertas do Komodo → WhatsApp)
   │    ├── monitor-server     → grafana, loki, prometheus, blackbox, pve-exporter, scrutiny (+ influxdb)
   │    └── stack-agents       → cadvisor, docker-socket-proxy, promtail, speedtest-exporter
   │
@@ -95,7 +95,7 @@ pve3 · 192.168.10.4 · Xeon E5-2680 v4 · 32 GB · sem GPU
   │    └── Home Assistant
   │
   └── lxc200 · srv-print3d · 192.168.10.200
-       ├── print3d-agents     → print3d-agents (agentes no Telegram: curadoria, custo, anúncios, estoque, pedidos)
+       ├── print3d-agents     → print3d-agents (agentes no WhatsApp: curadoria, custo, anúncios, estoque, pedidos)
        ├── print3d-calc       → print3d-calc (calculadora de preço/orçamento)
        ├── print3d-filament   → spoolman
        ├── print3d-inventory  → inventree (server, worker, db, cache, proxy)
@@ -168,7 +168,7 @@ Excludes configurados (`/etc/vzdump.conf`): `var/lib/containerd`, `var/lib/docke
 - **SFTPGo** acessa `/opt/docker` de todos os LXCs via SFTP com virtual folders. Permissões gerenciadas via ACL (`setfacl`) em cada LXC.
 - **Secrets** são únicos por serviço — não reutilizar entre serviços distintos. Gere com `openssl rand -hex 32`.
 - **VPN (gluetun):** qBittorrent, Prowlarr e FlareSolverr usam a rede do `gluetun` (NordVPN/WireGuard, servidor no Brasil), com kill-switch: se a VPN cair, eles ficam sem internet. As portas (8080, 9696, 8191) ficam publicadas no gluetun e os nomes `qbittorrent`/`prowlarr`/`flaresolverr` continuam valendo na `media_net`. A chave fica em `/opt/docker/gluetun/gluetun.env` no srv-media; a NordVPN não faz port forwarding.
-- **Notificações (Telegram):** grupo iHome, bot @iHomeSCbot. Tópico **Homelab** = só falhas e ação manual: Komodo (Alerter `telegram` → `stack-watch` em monitor-notify, que filtra, repete a cada 6 h até resolver e avisa quando volta) e Proxmox (webhook `telegram`, só warning/erro, em Datacenter → Notifications). Mídia (Séries/Filmes/Livros/Música) é do `midia-notify` (lxc102). O ntfy foi removido em 16/11/2026.
+- **Notificações (WhatsApp, via midia-notify/GOWA no lxc102; Telegram removido em 02/12/2026):** grupo 🖥️ **Homelab** = só falhas e ação manual: Komodo (Alerter `telegram` — nome histórico — → `stack-watch` em monitor-notify, que filtra, repete a cada 6 h até resolver e avisa quando volta) e Proxmox (webhook `telegram`, só warning/erro, em Datacenter → Notifications). Mídia (Séries/Filmes/Livros/Música) é do `midia-notify` (lxc102). O ntfy foi removido em 16/11/2026.
 - **Acesso externo:** os serviços passam pelo Nginx Proxy Manager (lxc101) + Cloudflare Tunnel. A lista de domínios e destinos está em `.ignore/Proxies.txt`.
 
 
