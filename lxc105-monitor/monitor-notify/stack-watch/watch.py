@@ -8,7 +8,7 @@ ficaram 7 dias parados. Aqui as falhas insistem até resolver.
 Entradas:
 - alerter do Komodo (chamado "telegram" por razão histórica; endpoint Custom) → POST http://stack-watch:8096/komodo
   (aceito só vindo da monitor_net);
-- webhook do Proxmox (chamado "telegram" por razão histórica; só warning/error) → POST http://192.168.10.50:8096/pve?token=…
+- webhook "stack-watch" do Proxmox (matcher stack-watch-falhas: só warning/error) → POST http://192.168.10.50:8096/pve?token=…
   com {"severity","title","message"}; repassado uma vez, com o log cortado.
 
 O que vira mensagem:
@@ -219,7 +219,7 @@ def handle_alert(alert):
 
 
 def handle_pve(n):
-    """Notificação do Proxmox (webhook chamado "telegram", matcher só warning/error). O vzdump manda o
+    """Notificação do Proxmox (webhook "stack-watch", matcher só warning/error). O vzdump manda o
     log inteiro, longo demais para uma mensagem: fica só o fim."""
     sev = (n.get("severity") or "").lower()
     icon = {"error": "❌", "warning": "⚠️"}.get(sev, "ℹ️")
