@@ -1,6 +1,6 @@
 """Infra compartilhada dos agentes (só biblioteca padrão): segredos, HTTP, SQLite, IA e clientes
 do Spoolman, InvenTree e Vikunja. Segredos em /state/secrets.env (fora do git, lido aqui).
-Envio de mensagens (WhatsApp / Telegram) em canal.py."""
+Envio de mensagens (WhatsApp) em canal.py."""
 import json
 import logging
 import os
@@ -32,13 +32,11 @@ log = logging.getLogger("print3d")
 STATE = E("STATE_DIR", "/state")
 DB_PATH = f"{STATE}/agents.db"
 LIBRARY = E("LIBRARY_DIR", "/libraries")          # mesma pasta das bibliotecas do Manyfold
-ALLOWED = {x.strip() for x in E("ALLOWED_USERS", "").split(",") if x.strip()}
+ALLOWED = {x.strip() for x in E("ALLOWED_USERS", "").split(",") if x.strip()}  # números do WhatsApp, além do Ian
 
-# Tópicos do grupo do negócio (criados pelo bot quando vira admin num grupo com Tópicos)
-TOPICS = {
-    "geral": ("💬 Geral", 7322096), "curadoria": ("🔎 Curadoria", 16766590), "anuncios": ("📝 Anúncios", 13338331),
-    "estoque": ("📦 Estoque", 9367192), "pedidos": ("🧾 Pedidos", 16749490), "relatorios": ("📊 Relatórios", 16478047),
-}
+# Um grupo do WhatsApp por agente (wa.create_groups), na Comunidade "Impressão 3D"
+TOPICS = {"geral": "💬 Geral", "curadoria": "🔎 Curadoria", "anuncios": "📝 Anúncios",
+          "estoque": "📦 Estoque", "pedidos": "🧾 Pedidos", "relatorios": "📊 Relatórios"}
 
 # ---------------------------------------------------------------- config do negócio (mesma lógica da calculadora)
 DEFAULT_CONFIG = {

@@ -1,6 +1,6 @@
-"""print3d-agents: bot do negócio no Telegram + agenda dos agentes.
+"""print3d-agents: bot do negócio no WhatsApp + agenda dos agentes.
 
-Comandos (no grupo do negócio, só usuários em ALLOWED_USERS):
+Comandos (nos grupos do negócio, só o Ian e os números em ALLOWED_USERS):
   /curar [termo]       Curador: modelos em alta (ou por termo) com licença comercial → Aprovar/Recusar
   /anunciar <texto>    Anunciante: rascunho de anúncio ML/Shopee para um produto descrito
   /pedido <texto>      Pedidos: texto livre ("João, 2 suportes pretos, R$ 90, entrega sexta") → cartão no Vikunja
@@ -23,7 +23,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import agents
-from canal import TG_TOKEN, edit_buttons, forum_id, kind_of_thread, post, reply, tg, tg_file, topic_id
+from canal import baixar_anexo, edit_buttons, reply
 from common import ALLOWED, LLM_ON, STATE, TOPICS, brl, config, db, esc, kv_get, kv_set, log, save_config
 import custo
 import mercado
@@ -78,22 +78,10 @@ def scheduler():
         time.sleep(30)
 
 
-# ------------------------------------------------------------------ Telegram
+# ------------------------------------------------------------------ mensagens e "botões"
 def allowed(user):
     uid = str((user or {}).get("id"))
     return not ALLOWED or uid in ALLOWED or bool(wa.WA_OWNER and uid == wa.WA_OWNER)
-
-
-def maybe_adopt(chat, user):
-    """Primeiro grupo com Tópicos onde um usuário autorizado fala vira a central; cria os tópicos."""
-    if forum_id() or not chat.get("is_forum") or not allowed(user):
-        return
-    kv_set("forum_id", chat["id"])
-    log.info("grupo adotado: %s (%s)", chat.get("title"), chat["id"])
-    for k in TOPICS:
-        topic_id(k)
-    post("geral", "👋 Olá! Sou a equipe de agentes do negócio. Cada tópico é um agente:\n"
-         "🔎 Curadoria · 📝 Anúncios · 📦 Estoque · 🧾 Pedidos · 📊 Relatórios\nMande /ajuda para ver os comandos.")
 
 
 def on_file(msg, chat, thread, pid=None):
@@ -103,7 +91,7 @@ def on_file(msg, chat, thread, pid=None):
         return reply(chat, thread, "Mande um STL, 3MF ou G-code.")
     os.makedirs(f"{STATE}/tmp", exist_ok=True)
     path = f"{STATE}/tmp/{doc['file_unique_id']}-{os.path.basename(name)}"
-    tg_file(doc["file_id"], path)
+    baixar_anexo(doc["file_id"], path)
     a = custo.analyze([path])
     os.remove(path)
     if not a["grams"]:
@@ -140,13 +128,10 @@ def set_config(args, chat, thread):
 
 def on_message(msg):
     chat, user = msg["chat"], msg.get("from")
-    maybe_adopt(chat, user)
-    if str(chat["id"]) != str(forum_id()) and chat.get("type") not in ("private", "wa"):
-        return
     if not allowed(user):
         return
     thread = msg.get("message_thread_id") if msg.get("is_topic_message") else None
-    kind = kind_of_thread(thread)
+    kind = thread if thread in TOPICS else "geral"  # o "tópico" é o tipo do grupo do WhatsApp
     text = (msg.get("text") or msg.get("caption") or "").strip()
     cid = chat["id"]
     rep = msg.get("reply_to_message") or {}
@@ -188,9 +173,7 @@ def on_message(msg):
 def on_callback(cb):
     user, msg = cb.get("from"), cb.get("message") or {}
     if not allowed(user):
-        return tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Sem permissão"}) if cb.get("id") else None
-    if cb.get("id"):  # no WhatsApp não há callback para responder
-        tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Ok, trabalhando…"})
+        return
     chat, mid = msg.get("chat", {}).get("id"), msg.get("message_id")
     thread = msg.get("message_thread_id")
     agent, action, ident = (cb.get("data", "") + "::").split(":")[:3]
@@ -224,40 +207,9 @@ def on_callback(cb):
         edit_buttons(chat, mid, "👍 Ok, você responde no app.")
 
 
-def telegram_loop():
-    if os.environ.get("TELEGRAM_OFF") == "1":  # desde 25/11/2026 tudo pelo WhatsApp
-        log.info("Telegram desligado (TELEGRAM_OFF=1)")
-        return
-    if not TG_TOKEN:
-        log.warning("TELEGRAM_TOKEN vazio: bot desligado (agenda roda e manda tudo para o log)")
-        return
-    me = tg("getMe")["result"]
-    log.info("bot @%s ouvindo (IA %s, grupo %s)", me["username"], "ligada" if LLM_ON else "desligada", forum_id() or "ainda não adotado")
-    offset = int(kv_get("tg_offset", "0"))
-    while True:
-        try:
-            ups = tg("getUpdates", {"offset": offset, "timeout": 30,
-                                    "allowed_updates": ["message", "callback_query", "my_chat_member"]}, timeout=45)["result"]
-        except Exception as e:
-            log.warning("getUpdates: %s", e)
-            time.sleep(10)
-            continue
-        for u in ups:
-            offset = u["update_id"] + 1
-            kv_set("tg_offset", offset)
-            if "message" in u:
-                safe(on_message, u["message"], where="mensagem")
-            elif "callback_query" in u:
-                safe(on_callback, u["callback_query"], where="botão")
-            elif "my_chat_member" in u:
-                m = u["my_chat_member"]
-                if m["new_chat_member"]["status"] == "administrator":
-                    safe(maybe_adopt, m["chat"], m.get("from"), where="adotar grupo")
-
-
 # ---------------------------------------------------------------- WhatsApp (desde 25/11/2026)
 def wa_event(ev):
-    """Evento do GOWA -> mesmo formato do Telegram (on_message / on_callback)."""
+    """Evento do GOWA -> mensagem (on_message) ou escolha de opção (on_callback)."""
     p = ev.get("payload") or {}
     jid = p.get("chat_id") or ""
     if p.get("is_from_me"):
@@ -335,7 +287,6 @@ if __name__ == "__main__":
     db().close()
     config()
     threading.Thread(target=scheduler, daemon=True).start()
-    threading.Thread(target=whatsapp_server, daemon=True).start()
-    telegram_loop()
-    while True:      # sem Telegram: só a agenda
+    whatsapp_server()
+    while True:      # sem WhatsApp configurado: só a agenda
         time.sleep(3600)

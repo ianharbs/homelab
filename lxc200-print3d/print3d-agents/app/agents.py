@@ -1,4 +1,4 @@
-"""Os agentes. Tudo que sai para fora (anúncio, preço, resposta a cliente) vira RASCUNHO com botões no Telegram;
+"""Os agentes. Tudo que sai para fora (anúncio, preço, resposta a cliente) vira RASCUNHO com botões (opções) no WhatsApp;
 o que é interno (estoque, cartões no Vikunja, catálogo no Manyfold) é automático."""
 import datetime as dt
 import json

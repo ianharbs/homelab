@@ -5,7 +5,7 @@ são criados aqui (create_groups) com o Ian como admin e os ids ficam no kv (wa_
 - Envio: API do GOWA (WA_URL/WA_AUTH/WA_DEVICE no secrets.env).
 - Recebimento: o GOWA manda os eventos também para este app (POST :8099/whatsapp, assinado com HMAC
   WA_WEBHOOK_SECRET); só valem mensagens dos nossos grupos e do Ian (WA_OWNER).
-- "Botões" do Telegram viram opções numeradas: responder com o número OU reagir com o emoji do botão
+- "Botões" (inline_keyboard) viram opções numeradas: responder com o número OU reagir com o emoji do botão
   (👍 = ✅, 👎 = ❌). O mapa mensagem -> botões fica no kv (wa_btn_<id>).
 """
 import base64
@@ -65,7 +65,7 @@ def create_groups(max_new=1):
     """Cria até `max_new` grupos que faltam (o chip cria, o Ian entra e vira admin). Idempotente.
     Devagar de propósito: o chip é novo e o WhatsApp devolve 429 (rate-overlimit) se criar vários seguidos."""
     out, novos = {}, 0
-    for kind, (name, _) in TOPICS.items():
+    for kind, name in TOPICS.items():
         jid = group_of(kind)
         if not jid and novos >= max_new:
             continue
@@ -91,7 +91,7 @@ def create_groups(max_new=1):
 
 
 def to_wa(text):
-    """HTML do Telegram -> formatação do WhatsApp."""
+    """HTML simples (<b>, <i>, <a>, <code>, <pre>) -> formatação do WhatsApp."""
     def link(m):
         url, label = m.group(1), re.sub(r"<[^>]+>", "", m.group(2))
         return url if html.unescape(label) == html.unescape(url) else f"{label}: {url}"
@@ -104,7 +104,7 @@ def to_wa(text):
 
 
 def _opcoes(kb):
-    """kb do Telegram -> (texto com opções numeradas, lista [(rótulo, callback_data)])."""
+    """inline_keyboard -> (texto com opções numeradas, lista [(rótulo, callback_data)])."""
     btns = [(b["text"], b["callback_data"]) for row in (kb or {}).get("inline_keyboard", []) for b in row]
     if not btns:
         return "", []
@@ -133,7 +133,7 @@ def send_image(jid, caption, data):
 
 
 def send(jid, text, photo=None, kb=None, reply_to=None):
-    """Manda (com 'botões' como opções) e devolve {"message_id": id} como o Telegram."""
+    """Manda (com 'botões' como opções) e devolve {"message_id": id}."""
     extra, btns = _opcoes(kb)
     msg = to_wa(text) + extra
     mid = None

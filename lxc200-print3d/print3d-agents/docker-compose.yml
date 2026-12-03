@@ -1,5 +1,5 @@
 # Agentes do negócio (Curador, Custo, Anunciante, Estoque, Pedidos, Gerente, Atendente ML) — WhatsApp (GOWA do
-# CT 102, chip do iHome Bot; ver app/wa.py) ou bot do Telegram
+# CT 102, chip do iHome Bot; ver app/wa.py)
 # + agenda. Código em ./app (Python puro, sem dependências). Estado, config.json e segredos em
 # ${CONFIG_PATH}/print3d-agents (secrets.env chmod 600, lido pelo próprio script). Grava os modelos aprovados
 # direto na pasta das bibliotecas do Manyfold. Depois de mudar o código: docker restart print3d-agents.
