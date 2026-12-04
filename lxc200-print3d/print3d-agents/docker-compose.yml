@@ -24,7 +24,7 @@ services:
       - ${CONFIG_PATH}/manyfold/libraries:/libraries
     ports:
       # webhook do GOWA (WhatsApp, CT 102) -> POST /whatsapp assinado (HMAC); desde 25/11/2026
-      - "192.168.10.200:8099:8099"
+      - "192.168.10.100:8099:8099"
     networks:
       - print3d_net
     restart: unless-stopped

@@ -15,12 +15,12 @@ services:
       - TZ=${TZ}
       - FAROLPRINT_DATA_DIR=/data
       - FAROLPRINT_PORT=7100
-      - BETTER_AUTH_URL=http://192.168.10.200:7100
+      - BETTER_AUTH_URL=http://192.168.10.100:7100
       # acesso externo pelo NPM (com senha); o endereço principal continua http: o print3d-ha entra por ele
       - FAROLPRINT_EXTRA_ORIGINS=https://farol.ihome.dev.br
     ports:
-      - "192.168.10.200:7100:7100"
-      - "192.168.10.200:7125-7128:7125-7128"
+      - "192.168.10.100:7100:7100"
+      - "192.168.10.100:7125-7128:7125-7128"
     volumes:
       - ${CONFIG_PATH}/farolprint:/data
     healthcheck:

@@ -229,7 +229,7 @@ def avg_filament_kg(material=None):
 
 # ---------------------------------------------------------------- InvenTree
 def inventree(method, path, body=None):
-    base = E("INVENTREE_URL", "http://192.168.10.200:8090").rstrip("/")
+    base = E("INVENTREE_URL", "http://192.168.10.100:8090").rstrip("/")
     return http(method, base + "/api" + path, {"Authorization": "Token " + E("INVENTREE_TOKEN", ""),
                                                "Accept": "application/json"}, body, timeout=30)
 

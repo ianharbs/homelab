@@ -58,7 +58,7 @@ mk lxc107 ianharbs@192.168.10.70:/opt/docker $K
 # 108 e 200: conta ianharbs (uid 1000) sem senha e só SFTP (restrict,command="internal-sftp"); sem ACL recursiva,
 # porque o PostgreSQL do 200 não sobe se a permissão da pasta de dados mudar
 mk lxc108 ianharbs@192.168.10.80:/opt/docker $K
-mk lxc200 ianharbs@192.168.10.200:/opt/docker $K
+mk lxc200 ianharbs@192.168.10.100:/opt/docker $K
 mk vm106 root@192.168.10.60:/homeassistant IdentityFile=/root/.ssh/id_rsa,idmap=file,uidfile=/etc/sshfs-samba/ha-uidmap,gidfile=/etc/sshfs-samba/ha-gidmap,nomap=ignore
 
 # No boot os sshfs são tentados antes de os CTs ligarem (pve-guests vem depois) e unit .mount não tenta de novo:

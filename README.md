@@ -94,7 +94,7 @@ pve3 · 192.168.10.4 · Xeon E5-2680 v4 · 32 GB · sem GPU
   ├── vm106 · Home Assistant OS · 192.168.10.60
   │    └── Home Assistant
   │
-  └── lxc200 · srv-print3d · 192.168.10.200
+  └── lxc110 · srv-print3d · 192.168.10.100
        ├── print3d-agents     → print3d-agents (agentes no WhatsApp: curadoria, custo, anúncios, estoque, pedidos)
        ├── print3d-calc       → print3d-calc (calculadora de preço/orçamento)
        ├── print3d-filament   → spoolman

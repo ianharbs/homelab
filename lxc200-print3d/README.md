@@ -1,4 +1,4 @@
-# lxc200 · srv-print3d · 192.168.10.200 (pve3)
+# lxc110 · srv-print3d · 192.168.10.100 (pve3)
 
 CT do negócio de impressão 3D. Ubuntu 24.04, 4 vCPU, 6 GB RAM, 64 GB em `local-lvm`,
 unprivileged + nesting, mesmo `lxc.idmap` dos outros CTs (uid/gid 1000 mapeado).

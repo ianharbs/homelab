@@ -18,7 +18,7 @@ services:
     read_only: true
     environment:
       - TZ=${TZ}
-      - FAROL_URL=http://192.168.10.200:7100
+      - FAROL_URL=http://192.168.10.100:7100
       - MQTT_HOST=192.168.10.60
       - SPOOLMAN_URL=http://spoolman:8000
       - ICMS_PCT=17
