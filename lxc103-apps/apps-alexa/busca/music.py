@@ -281,7 +281,7 @@ def catalogo(saida):
 
     def ent(id_, nome, pop=50, **extra):
         return {"id": id_, "names": nomes(nome), "popularity": {"default": pop}, "lastUpdatedTime": agora,
-                "locales": loc, "languageOfContent": ["pt", "en"], "deleted": False, **extra}
+                "locales": loc, "deleted": False, **extra}
 
     artistas = [a for i in nd("getArtists")["artists"].get("index", []) for a in i.get("artist", [])]
     albuns, off = [], 0
@@ -311,11 +311,11 @@ def catalogo(saida):
         "artistas": ("AMAZON.MusicGroup", [ent(a["id"], a["name"], popular(a.get("albumCount", 0) * 5))
                                            for a in artistas if a.get("name")]),
         "albuns": ("AMAZON.MusicAlbum", [ent(a["id"], a["name"], popular(a.get("playCount", 0) + 20),
-                                             releaseType="Studio Album",
+                                             releaseType="Studio Album", languageOfContent=["pt", "en"],
                                              artists=[ref(a.get("artistId") or a["id"] + "-a", a.get("artist"))])
                                          for a in albuns if a.get("name")]),
         "faixas": ("AMAZON.MusicRecording", [ent(s["id"], s["title"], popular(s.get("playCount", 0) + 20),
-                                                 releaseType="Studio Album",
+                                                 languageOfContent=["pt", "en"],
                                                  artists=[ref(s.get("artistId") or s["id"] + "-a", s.get("artist"))],
                                                  albums=[ref(s.get("albumId") or s["id"] + "-b", s.get("album"))])
                                              for s in faixas if s.get("title")]),
