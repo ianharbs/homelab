@@ -3,14 +3,14 @@
     "manifestVersion": "1.0",
     "publishingInformation": {
       "locales": {
-        "pt-BR": {
+        "en-US": {
           "name": "iHome Music",
           "summary": "Toca a biblioteca de música do servidor de casa (Navidrome/Music Assistant).",
           "description": "Skill pessoal: toca artistas, álbuns, músicas e playlists da biblioteca do servidor de casa.",
           "examplePhrases": [
-            "Alexa, tocar Legião Urbana no iHome Music",
-            "Alexa, tocar o álbum Ten no iHome Music",
-            "Alexa, tocar música no iHome Music"
+            "Alexa, play Legião Urbana on iHome Music",
+            "Alexa, play the album Ten on iHome Music",
+            "Alexa, play music on iHome Music"
           ],
           "keywords": []
         }
@@ -19,6 +19,7 @@
       "testingInstructions": "Uso pessoal.",
       "category": "STREAMING_SERVICE",
       "distributionCountries": [
+        "US",
         "BR"
       ]
     },
@@ -28,16 +29,13 @@
           "uri": "arn:aws:lambda:us-east-1:589246107217:function:iHomeMusic"
         },
         "locales": {
-          "pt-BR": {
+          "en-US": {
             "aliases": [
               {
-                "name": "iHome Music"
+                "name": "ihome music"
               },
               {
-                "name": "servidor"
-              },
-              {
-                "name": "meu servidor"
+                "name": "my server"
               }
             ],
             "promptName": "iHome Music"
@@ -73,6 +71,11 @@
               }
             ],
             "version": "1.0"
+          }
+        ],
+        "contentTypes": [
+          {
+            "name": "ON_DEMAND"
           }
         ]
       }

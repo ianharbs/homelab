@@ -9,6 +9,7 @@
   4. Responde "Tocando ..." e dispara (sem esperar) o script do HA que descobre a Echo
      chamada (last_called do Alexa Media Player) e manda o MA tocar nela.
 """
+import hmac
 import json
 import logging
 import os
@@ -16,10 +17,13 @@ import re
 import threading
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 from difflib import SequenceMatcher
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import music
 from ask_sdk_core.skill_builder import SkillBuilder
 from ask_sdk_core.utils import is_intent_name, is_request_type
 from ask_sdk_webservice_support.webservice_handler import WebserviceSkillHandler
@@ -354,13 +358,54 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self._send(200, '{"ok": true}')
+        caminho, _, query = self.path.partition("?")
+        partes = caminho.split("/")  # ['', 'music', 'stream|art', id]
+        if len(partes) == 4 and partes[1] == "music" and partes[2] in ("stream", "art"):
+            if not music.SECRET or not music.confere(caminho, query):
+                return self._send(403, '{"error": "forbidden"}')
+            return self._proxy(partes[2], urllib.parse.unquote(partes[3]))
         self._send(404, '{"error": "not found"}')
+
+    def _proxy(self, tipo, id_):
+        """Copia o áudio/capa do Navidrome para a Echo, aos pedaços."""
+        try:
+            up = music.upstream(tipo, id_, self.headers.get("Range"))
+        except urllib.error.HTTPError as e:
+            return self._send(e.code, '{"error": "upstream"}')
+        except Exception:
+            log.exception("proxy %s %s", tipo, id_)
+            return self._send(502, '{"error": "upstream"}')
+        with up:
+            self.send_response(up.status)
+            for k in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                if up.headers.get(k):
+                    self.send_header(k, up.headers[k])
+            self.end_headers()
+            try:
+                while bloco := up.read(65536):
+                    self.wfile.write(bloco)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # a Echo fechou (pulou a faixa)
 
     def do_POST(self):
         tamanho = int(self.headers.get("Content-Length") or 0)
         if tamanho > 100_000:
             return self._send(413, '{"error": "too large"}')
         corpo = self.rfile.read(tamanho).decode("utf-8")
+        if self.path == "/music":
+            segredo = self.headers.get("X-iHome-Secret") or ""
+            if not music.SECRET or not hmac.compare_digest(segredo, music.SECRET):
+                return self._send(403, '{"error": "forbidden"}')
+            diretiva = {}
+            try:
+                diretiva = json.loads(corpo)
+                resposta = music.trata(diretiva)
+            except Exception:
+                log.exception("music: falha")
+                resposta = music.erro("INTERNAL_ERROR")
+            log.info("music %s -> %s", ((diretiva.get("directive", diretiva) if isinstance(diretiva, dict) else {})
+                                         .get("header") or {}).get("name"), resposta["header"]["name"])
+            return self._send(200, json.dumps(resposta))
         cabecalhos = {k: v for k, v in self.headers.items()}
         try:
             resposta = webservice.verify_request_and_dispatch(cabecalhos, corpo)

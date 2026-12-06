@@ -20,6 +20,10 @@ secrets:
     file: ${CONFIG_PATH}/alexa-skill/secrets/ma_api_token.txt
   HA_TOKEN:
     file: ${CONFIG_PATH}/alexa-skill/secrets/ha_token.txt
+  MUSIC_SECRET:
+    file: ${CONFIG_PATH}/alexa-skill/secrets/music_secret.txt
+  NAVIDROME_ENV:
+    file: ${CONFIG_PATH}/alexa-skill/secrets/navidrome.env
 
 services:
   music-assistant-skill:
@@ -67,6 +71,12 @@ services:
       - PORT=5001
       # Apelidos para nomes que a Alexa transcreve mal: {"o que ela entende": "o que buscar"}
       - 'APELIDOS={}'
+      # Skill de música "iHome Music" (en-US): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
+      - MUSIC_SECRET=/run/secrets/MUSIC_SECRET
+      - NAVIDROME_ENV=/run/secrets/NAVIDROME_ENV
+      - NAVIDROME_URL=http://192.168.10.20:4533
       - TZ=${TZ}
     secrets:
       - HA_TOKEN
+      - MUSIC_SECRET
+      - NAVIDROME_ENV
