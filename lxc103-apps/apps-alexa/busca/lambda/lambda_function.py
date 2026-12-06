@@ -19,7 +19,8 @@ def lambda_handler(event, context):
     req = urllib.request.Request(
         BASE_URL,
         data=json.dumps(event).encode("utf-8"),
-        headers={"Content-Type": "application/json", "X-iHome-Secret": SECRET},
+        # User-Agent próprio: a Cloudflare recusa o "Python-urllib" padrão (erro 1010)
+        headers={"Content-Type": "application/json", "X-iHome-Secret": SECRET, "User-Agent": "ihome-music-lambda/1"},
         method="POST",
     )
     try:
