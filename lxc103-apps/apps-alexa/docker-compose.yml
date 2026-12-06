@@ -5,9 +5,9 @@
 # Público (Cloudflare tunnel → NPM):
 #   https://alexa-ma.ihome.dev.br   → 192.168.10.30:5000 (endpoint do skill)
 #   https://ma-stream.ihome.dev.br  → 192.168.10.60:8097 (stream do MA, Echos sem tela)
-#   https://alexa-busca.ihome.dev.br → 192.168.10.30:5001 (skill "servidor", busca por voz)
+#   https://alexa-busca.ihome.dev.br → 192.168.10.30:5001 (skill de música "iHome Music": /music + stream do Navidrome)
 # Segredos em ${CONFIG_PATH}/alexa-skill/secrets/ (fora do git): usuário/senha da UI/API do skill,
-# token do MA (avançar/voltar por voz) e token do HA (skill de busca).
+# token do MA (avançar/voltar por voz).
 # Credenciais do ASK CLI persistem em ${CONFIG_PATH}/alexa-skill/ask_data; a associação
 # Echo → player do MA (/devices) em ${CONFIG_PATH}/alexa-skill/instance_data.
 
@@ -18,8 +18,6 @@ secrets:
     file: ${CONFIG_PATH}/alexa-skill/secrets/app_password.txt
   MA_API_TOKEN:
     file: ${CONFIG_PATH}/alexa-skill/secrets/ma_api_token.txt
-  HA_TOKEN:
-    file: ${CONFIG_PATH}/alexa-skill/secrets/ha_token.txt
   MUSIC_SECRET:
     file: ${CONFIG_PATH}/alexa-skill/secrets/music_secret.txt
   NAVIDROME_ENV:
@@ -54,7 +52,7 @@ services:
       - ${CONFIG_PATH}/alexa-skill/ask_data:/root/.ask
       - ${CONFIG_PATH}/alexa-skill/instance_data:/app/instance_data
 
-  # Skill "minhas músicas": busca por voz → HA (music_assistant.search + script.musica_tocar_na_echo)
+  # Skill de música "iHome Music" (en-US): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
   alexa-busca:
     build: ./busca
     image: alexa-busca:local
@@ -64,19 +62,11 @@ services:
     ports:
       - "5001:5001"
     environment:
-      - SKILL_ID=amzn1.ask.skill.dd7fed2a-c73a-4a41-abc8-94cec8049f19
-      - HA_URL=http://192.168.10.60:8123
-      - HA_TOKEN=/run/secrets/HA_TOKEN
-      - MA_CONFIG_ENTRY_ID=01M5NDGP4RRY0YDSXP8DJ00CQS
       - PORT=5001
-      # Apelidos para nomes que a Alexa transcreve mal: {"o que ela entende": "o que buscar"}
-      - 'APELIDOS={}'
-      # Skill de música "iHome Music" (en-US): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
       - MUSIC_SECRET=/run/secrets/MUSIC_SECRET
       - NAVIDROME_ENV=/run/secrets/NAVIDROME_ENV
       - NAVIDROME_URL=http://192.168.10.20:4533
       - TZ=${TZ}
     secrets:
-      - HA_TOKEN
       - MUSIC_SECRET
       - NAVIDROME_ENV
