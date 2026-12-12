@@ -5,17 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculadora 3D</title>
 <style>
-:root{
-  --bg:#f6f5f2; --card:#ffffff; --ink:#1d1c1a; --muted:#6b6862; --line:#e3e0da;
-  --accent:#e2611b; --accent-ink:#ffffff; --good:#1e7d4f; --warn:#b3261e; --field:#fbfaf8;
-}
-@media (prefers-color-scheme: dark){
-  :root{--bg:#161514; --card:#201f1d; --ink:#ecebe8; --muted:#a19d96; --line:#35332f; --accent:#f07a35; --field:#1a1918; --good:#4cc38a; --warn:#ff8a80;}
-}
+
+:root{--bg:var(--a-fundo);--card:var(--a-painel);--ink:var(--a-tinta);--muted:var(--a-fraco);--line:var(--a-linha);--accent:var(--a-marca);--accent-ink:var(--a-marca-tinta);--good:var(--a-ok);--warn:var(--a-erro);--field:#fff}
+@media (prefers-color-scheme: dark){:root{--field:#2F2525}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{padding:20px 16px 8px;max-width:1180px;margin:0 auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-header h1{margin:0;font-size:22px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 16px 8px;max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1,.card h2,.big b{font-family:Lexend,Inter,system-ui,sans-serif}header h1{margin:0;font-size:22px}
 header span{color:var(--muted);font-size:13px}
 main{max-width:1180px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
 @media (max-width:860px){main{grid-template-columns:1fr}}
@@ -56,12 +52,17 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8
   #quote .tot td{font-weight:700;font-size:15px;border-bottom:2px solid #000}
 }
 </style>
+<link rel="stylesheet" href="/geral/marca/marca.css">
+<style>.abas{max-width:1180px}</style>
+<link rel="icon" href="/geral/marca/icone.svg" type="image/svg+xml">
 </head>
 <body>
 <header>
-  <h1>Calculadora de preço — Impressão 3D</h1>
+  <img class="marca-logo claro" src="/geral/marca/logo-cacau.svg" alt="Alune 3D" width="101" height="34"><img class="marca-logo escuro" src="/geral/marca/logo-branco.svg" alt="Alune 3D" width="101" height="34">
+  <h1>Calculadora de preço</h1>
   <span id="spoolStatus" class="status">carregando carretéis do Spoolman…</span>
 </header>
+<nav class="abas" aria-label="Seções"><a href="/geral/">Geral</a><a href="/calculadora/" aria-current="page">Calculadora</a><a href="/filamentos/">Filamentos</a><a href="/geral/impressora.html">Impressora</a><a href="/geral/pedidos.html">Pedidos</a><a href="/geral/estoque.html">Estoque</a><a href="/geral/modelos.html">Modelos</a><a href="https://ha.ihome.dev.br/dashboard-trabalho/producao">Casa</a></nav>
 
 <main>
 <section>
@@ -98,8 +99,6 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8
     <div class="grid">
       <label>Potência média (W)<input id="watts" type="number" min="0" step="5" value="150"></label>
       <label>Tarifa de energia (R$/kWh)<input id="tariff" type="number" min="0" step="0.01" value="0.90"></label>
-      <label>Preço da impressora (R$)<input id="printerCost" type="number" min="0" step="10" value="5000"></label>
-      <label>Vida útil estimada (h)<input id="lifeHours" type="number" min="1" step="100" value="3000"></label>
       <label>Manutenção (R$/h)<input id="maintH" type="number" min="0" step="0.05" value="0.30"></label>
       <label>Sua hora de trabalho (R$/h)<input id="laborRate" type="number" min="0" step="1" value="30"></label>
       <label>Taxa de falha (%)<input id="failPct" type="number" min="0" step="1" value="10"></label>
@@ -148,7 +147,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8
 const $ = id => document.getElementById(id);
 const BRL = v => (isFinite(v)?v:0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num = id => parseFloat($(id).value.replace(',','.')) || 0;
-const SETTINGS = ['watts','tariff','printerCost','lifeHours','maintH','laborRate','failPct','markup','packaging','laborMin','round','lead','validity'];
+const SETTINGS = ['watts','tariff','maintH','laborRate','failPct','markup','packaging','laborMin','round','lead','validity'];
 const DEFAULT_CHANNELS = [
   {name:'Venda direta (Pix/retirada)', pct:0, fixed:0},
   {name:'Cartão (maquininha)', pct:4, fixed:0},
@@ -270,14 +269,14 @@ function calc(){
   const material = (fils.reduce((a,f)=>a + f.grams/1000*f.perKg, 0) + purge/1000*avgKg) / perPlate;
   const h = hoursPlate / perPlate;
   const energy = h * num('watts')/1000 * num('tariff');
-  const machine = h * (num('printerCost')/Math.max(1,num('lifeHours')) + num('maintH'));
+  const machine = h * num('maintH');   // sem depreciação da impressora (decisão 12/12)
   const labor = num('laborMin')/60 * num('laborRate');
   const supplies = num('supplies'), packaging = num('packaging');
   const sub = material + energy + machine + supplies + packaging + labor;
   const fail = (material + energy + machine) * num('failPct')/100;   // falha perde material/tempo, não embalagem
   const cost = sub + fail;
   const ch = channels[$('channel').value] || {pct:0,fixed:0,name:''};
-  const base = cost * num('markup');
+  const base = (cost - labor - supplies - packaging) * num('markup') + labor + supplies + packaging;   // margem só sobre a produção; mão de obra/insumos/embalagem a custo
   let price = (base + ch.fixed) / Math.max(0.01, 1 - ch.pct/100);
   price = roundPrice(price);
   const ov = parseFloat($('override').value);
@@ -293,7 +292,7 @@ function calc(){
   const rows = [
     ['Filamento ('+((gramsPlate+purge)/perPlate).toFixed(1)+' g)', material],
     ['Energia ('+h.toFixed(2)+' h)', energy],
-    ['Desgaste + manutenção', machine],
+    ['Manutenção', machine],
     ['Insumos', supplies], ['Embalagem', packaging],
     ['Mão de obra', labor],
     ['Reserva p/ falhas ('+num('failPct')+'%)', fail],

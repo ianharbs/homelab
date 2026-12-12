@@ -159,19 +159,20 @@ def price(grams, hours, per_kg=None, supplies=0.0, material="PLA"):
     per_kg = per_kg or avg_filament_kg(material)
     material_cost = grams / 1000 * per_kg
     energy = hours * c["watts"] / 1000 * c["tariff"]
-    machine = hours * (c["printer_cost"] / max(1, c["life_hours"]) + c["maint_h"])
+    machine = hours * c["maint_h"]  # sem depreciação da impressora (decisão 12/12)
     labor = c["labor_min"] / 60 * c["labor_rate"]
     fail = (material_cost + energy + machine) * c["fail_pct"] / 100
     cost = material_cost + energy + machine + labor + supplies + c["packaging"] + fail
     prices = {}
     for key, ch in c["channels"].items():
-        p = (cost * c["markup"] + ch["fixed"]) / max(0.01, 1 - ch["pct"] / 100)
+        fixed = labor + supplies + c["packaging"]  # margem só sobre a produção
+        p = ((cost - fixed) * c["markup"] + fixed + ch["fixed"]) / max(0.01, 1 - ch["pct"] / 100)
         p = math.ceil(p) - 0.10 if math.ceil(p) - 0.10 >= p else math.ceil(p) + 0.90
-        floor = (cost * c["min_markup"] + ch["fixed"]) / max(0.01, 1 - ch["pct"] / 100)
+        floor = ((cost - fixed) * c["min_markup"] + fixed + ch["fixed"]) / max(0.01, 1 - ch["pct"] / 100)
         prices[key] = {"name": ch["name"], "price": round(p, 2), "floor": round(floor, 2),
                        "profit": round(p - p * ch["pct"] / 100 - ch["fixed"] - cost, 2)}
     return {"cost": round(cost, 2), "per_kg": round(per_kg, 2), "parts": {
-        "filamento": material_cost, "energia": energy, "máquina": machine, "mão de obra": labor,
+        "filamento": material_cost, "energia": energy, "manutenção": machine, "mão de obra": labor,
         "insumos": supplies, "embalagem": c["packaging"], "falhas": fail}, "prices": prices}
 
 
