@@ -72,7 +72,9 @@ def acha_serie(texto):
     q = norm(texto)
 
     def nota(s):
-        n = max(SequenceMatcher(None, q, norm(t)).ratio() for t in (s["label"], s.get("originaltitle") or s["label"]))
+        # "demon slayer" dentro de "Demon Slayer: Kimetsu no Yaiba" vale como achado
+        n = max(0.9 if q and norm(t).startswith(q) else SequenceMatcher(None, q, norm(t)).ratio()
+                for t in (s["label"], s.get("originaltitle") or s["label"]))
         return n, s.get("lastplayed") or ""  # empate (3 "Doctor Who"): a vista mais recentemente
 
     melhor = max(series, key=nota, default=None)
