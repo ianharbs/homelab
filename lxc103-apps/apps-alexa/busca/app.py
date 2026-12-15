@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """alexa-busca: servidor da skill de música "iHome Music" (lógica em music.py).
 
+POST /tv                  skill custom "iHome TV" (tv.py)
 POST /music               diretivas da Music Skill API, vindas da Lambda iHomeMusic
 GET  /music/stream|art/…  áudio e capas do Navidrome, com link assinado
 (A skill custom "servidor", busca em pt-BR via HA, foi apagada em 06/12/2026; ver o histórico do git.)
@@ -17,6 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("busca")
 
 import music  # noqa: E402
+import tv  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "5001"))
 
@@ -67,6 +69,13 @@ class Handler(BaseHTTPRequestHandler):
         if tamanho > 100_000:
             return self._send(413, '{"error": "too large"}')
         corpo = self.rfile.read(tamanho).decode("utf-8")
+        if self.path == "/tv":  # skill custom "iHome TV": assinatura da Amazon verificada pelo ask-sdk
+            try:
+                resposta = tv.webservice.verify_request_and_dispatch(dict(self.headers.items()), corpo)
+            except Exception as e:
+                log.warning("tv: pedido recusado: %s", e)
+                return self._send(400, '{"error": "bad request"}')
+            return self._send(200, resposta if isinstance(resposta, str) else json.dumps(resposta))
         if self.path == "/music":
             segredo = self.headers.get("X-iHome-Secret") or ""
             if not music.SECRET or not hmac.compare_digest(segredo, music.SECRET):

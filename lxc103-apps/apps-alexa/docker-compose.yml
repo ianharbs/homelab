@@ -52,7 +52,7 @@ services:
       - ${CONFIG_PATH}/alexa-skill/ask_data:/root/.ask
       - ${CONFIG_PATH}/alexa-skill/instance_data:/app/instance_data
 
-  # Skill de música "iHome Music" (en-US): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
+  # Skill de música "iHome Music" (en-US) e skill custom "iHome TV" (pt-BR, POST /tv): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
   alexa-busca:
     build: ./busca
     image: alexa-busca:local
@@ -66,7 +66,14 @@ services:
       - MUSIC_SECRET=/run/secrets/MUSIC_SECRET
       - NAVIDROME_ENV=/run/secrets/NAVIDROME_ENV
       - NAVIDROME_URL=http://192.168.10.20:4533
+      # Skill "iHome TV" (POST /tv): Kodi do iHome Player + apps da Bravia por ADB
+      - TV_SKILL_ID=${TV_SKILL_ID:-}
+      - KODI_HOST=192.168.0.11
+      - TV_ADB=192.168.0.12:5555
       - TZ=${TZ}
+    volumes:
+      # chave ADB já autorizada na Bravia (cópia da do pve)
+      - ${CONFIG_PATH}/alexa-skill/adb:/root/.android
     secrets:
       - MUSIC_SECRET
       - NAVIDROME_ENV

@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "pt-BR": {
+          "name": "iHome TV",
+          "summary": "Séries na TV da sala",
+          "description": "Coloca séries no Kodi do iHome Player ou abre HBO Max, Disney+, Paramount+ e Prime Video na Bravia.",
+          "examplePhrases": [
+            "Alexa, abrir ihome tv",
+            "Alexa, peça ao ihome tv para colocar Doctor Who",
+            "Alexa, peça ao ihome tv para colocar The Boys no prime"
+          ],
+          "keywords": []
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "BR"
+      ],
+      "testingInstructions": "Uso pessoal.",
+      "category": "VIDEO"
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "pt-BR": {}
+      }
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://alexa-busca.ihome.dev.br/tv",
+          "sslCertificateType": "Wildcard"
+        }
+      }
+    }
+  }
+}

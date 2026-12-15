@@ -1,0 +1,265 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "ihome tv",
+      "intents": [
+        {
+          "name": "KodiIntent",
+          "slots": [
+            {
+              "name": "serie",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "coloca {serie}",
+            "colocar {serie}",
+            "bota {serie}",
+            "botar {serie}",
+            "põe {serie}",
+            "assistir {serie}",
+            "quero assistir {serie}",
+            "tocar {serie}",
+            "toca {serie}",
+            "passa {serie}"
+          ]
+        },
+        {
+          "name": "HboIntent",
+          "slots": [
+            {
+              "name": "serie",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "coloca {serie} na hbo",
+            "coloca {serie} no hbo",
+            "coloca {serie} na hbo max",
+            "coloca {serie} no hbo max",
+            "coloca {serie} na max",
+            "colocar {serie} na hbo",
+            "colocar {serie} no hbo",
+            "colocar {serie} na hbo max",
+            "colocar {serie} no hbo max",
+            "colocar {serie} na max",
+            "bota {serie} na hbo",
+            "bota {serie} no hbo",
+            "bota {serie} na hbo max",
+            "bota {serie} no hbo max",
+            "bota {serie} na max",
+            "botar {serie} na hbo",
+            "botar {serie} no hbo",
+            "botar {serie} na hbo max",
+            "botar {serie} no hbo max",
+            "botar {serie} na max",
+            "põe {serie} na hbo",
+            "põe {serie} no hbo",
+            "põe {serie} na hbo max",
+            "põe {serie} no hbo max",
+            "põe {serie} na max",
+            "assistir {serie} na hbo",
+            "assistir {serie} no hbo",
+            "assistir {serie} na hbo max",
+            "assistir {serie} no hbo max",
+            "assistir {serie} na max",
+            "quero assistir {serie} na hbo",
+            "quero assistir {serie} no hbo",
+            "quero assistir {serie} na hbo max",
+            "quero assistir {serie} no hbo max",
+            "quero assistir {serie} na max",
+            "tocar {serie} na hbo",
+            "tocar {serie} no hbo",
+            "tocar {serie} na hbo max",
+            "tocar {serie} no hbo max",
+            "tocar {serie} na max",
+            "toca {serie} na hbo",
+            "toca {serie} no hbo",
+            "toca {serie} na hbo max",
+            "toca {serie} no hbo max",
+            "toca {serie} na max",
+            "passa {serie} na hbo",
+            "passa {serie} no hbo",
+            "passa {serie} na hbo max",
+            "passa {serie} no hbo max",
+            "passa {serie} na max"
+          ]
+        },
+        {
+          "name": "DisneyIntent",
+          "slots": [
+            {
+              "name": "serie",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "coloca {serie} no disney",
+            "coloca {serie} na disney",
+            "coloca {serie} no disney plus",
+            "coloca {serie} no disney mais",
+            "colocar {serie} no disney",
+            "colocar {serie} na disney",
+            "colocar {serie} no disney plus",
+            "colocar {serie} no disney mais",
+            "bota {serie} no disney",
+            "bota {serie} na disney",
+            "bota {serie} no disney plus",
+            "bota {serie} no disney mais",
+            "botar {serie} no disney",
+            "botar {serie} na disney",
+            "botar {serie} no disney plus",
+            "botar {serie} no disney mais",
+            "põe {serie} no disney",
+            "põe {serie} na disney",
+            "põe {serie} no disney plus",
+            "põe {serie} no disney mais",
+            "assistir {serie} no disney",
+            "assistir {serie} na disney",
+            "assistir {serie} no disney plus",
+            "assistir {serie} no disney mais",
+            "quero assistir {serie} no disney",
+            "quero assistir {serie} na disney",
+            "quero assistir {serie} no disney plus",
+            "quero assistir {serie} no disney mais",
+            "tocar {serie} no disney",
+            "tocar {serie} na disney",
+            "tocar {serie} no disney plus",
+            "tocar {serie} no disney mais",
+            "toca {serie} no disney",
+            "toca {serie} na disney",
+            "toca {serie} no disney plus",
+            "toca {serie} no disney mais",
+            "passa {serie} no disney",
+            "passa {serie} na disney",
+            "passa {serie} no disney plus",
+            "passa {serie} no disney mais"
+          ]
+        },
+        {
+          "name": "ParamountIntent",
+          "slots": [
+            {
+              "name": "serie",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "coloca {serie} no paramount",
+            "coloca {serie} na paramount",
+            "coloca {serie} no paramount plus",
+            "coloca {serie} no paramount mais",
+            "colocar {serie} no paramount",
+            "colocar {serie} na paramount",
+            "colocar {serie} no paramount plus",
+            "colocar {serie} no paramount mais",
+            "bota {serie} no paramount",
+            "bota {serie} na paramount",
+            "bota {serie} no paramount plus",
+            "bota {serie} no paramount mais",
+            "botar {serie} no paramount",
+            "botar {serie} na paramount",
+            "botar {serie} no paramount plus",
+            "botar {serie} no paramount mais",
+            "põe {serie} no paramount",
+            "põe {serie} na paramount",
+            "põe {serie} no paramount plus",
+            "põe {serie} no paramount mais",
+            "assistir {serie} no paramount",
+            "assistir {serie} na paramount",
+            "assistir {serie} no paramount plus",
+            "assistir {serie} no paramount mais",
+            "quero assistir {serie} no paramount",
+            "quero assistir {serie} na paramount",
+            "quero assistir {serie} no paramount plus",
+            "quero assistir {serie} no paramount mais",
+            "tocar {serie} no paramount",
+            "tocar {serie} na paramount",
+            "tocar {serie} no paramount plus",
+            "tocar {serie} no paramount mais",
+            "toca {serie} no paramount",
+            "toca {serie} na paramount",
+            "toca {serie} no paramount plus",
+            "toca {serie} no paramount mais",
+            "passa {serie} no paramount",
+            "passa {serie} na paramount",
+            "passa {serie} no paramount plus",
+            "passa {serie} no paramount mais"
+          ]
+        },
+        {
+          "name": "PrimeIntent",
+          "slots": [
+            {
+              "name": "serie",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "coloca {serie} no prime",
+            "coloca {serie} no prime video",
+            "coloca {serie} na amazon",
+            "coloca {serie} no amazon prime",
+            "colocar {serie} no prime",
+            "colocar {serie} no prime video",
+            "colocar {serie} na amazon",
+            "colocar {serie} no amazon prime",
+            "bota {serie} no prime",
+            "bota {serie} no prime video",
+            "bota {serie} na amazon",
+            "bota {serie} no amazon prime",
+            "botar {serie} no prime",
+            "botar {serie} no prime video",
+            "botar {serie} na amazon",
+            "botar {serie} no amazon prime",
+            "põe {serie} no prime",
+            "põe {serie} no prime video",
+            "põe {serie} na amazon",
+            "põe {serie} no amazon prime",
+            "assistir {serie} no prime",
+            "assistir {serie} no prime video",
+            "assistir {serie} na amazon",
+            "assistir {serie} no amazon prime",
+            "quero assistir {serie} no prime",
+            "quero assistir {serie} no prime video",
+            "quero assistir {serie} na amazon",
+            "quero assistir {serie} no amazon prime",
+            "tocar {serie} no prime",
+            "tocar {serie} no prime video",
+            "tocar {serie} na amazon",
+            "tocar {serie} no amazon prime",
+            "toca {serie} no prime",
+            "toca {serie} no prime video",
+            "toca {serie} na amazon",
+            "toca {serie} no amazon prime",
+            "passa {serie} no prime",
+            "passa {serie} no prime video",
+            "passa {serie} na amazon",
+            "passa {serie} no amazon prime"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": []
+    }
+  }
+}
