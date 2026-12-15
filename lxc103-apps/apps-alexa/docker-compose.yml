@@ -67,7 +67,7 @@ services:
       - NAVIDROME_ENV=/run/secrets/NAVIDROME_ENV
       - NAVIDROME_URL=http://192.168.10.20:4533
       # Skill "iHome TV" (POST /tv): Kodi do iHome Player + apps da Bravia por ADB
-      - TV_SKILL_ID=${TV_SKILL_ID:-}
+      - TV_SKILL_ID=amzn1.ask.skill.2cd34b61-eb60-440f-8968-f350d2006a42
       - KODI_HOST=192.168.0.11
       - TV_ADB=192.168.0.12:5555
       - TZ=${TZ}
