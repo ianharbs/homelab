@@ -46,7 +46,7 @@ pve · 192.168.10.2 · Intel i5-14600K · 32 GB · iGPU Intel
        ├── media-music        → navidrome, octo-fiesta (streaming + playlists de descoberta), descobertas, rewind, droppedneedle (+ plugin deezer), slskd
        ├── media-others       → stash, whisparr
        ├── media-photos       → immich (server, machine-learning OpenVINO, valkey, postgres)
-       ├── media-reading      → audiobookshelf, kavita, suwayomi, shelfarr, shelfarr-libation
+       ├── media-reading      → audiobookshelf, suwayomi, shelfarr, shelfarr-libation
        ├── media-tv           → dispatcharr_web, dispatcharr_celery
        ├── media-video        → jellyfin, radarr, sonarr
        └── stack-agents       → cadvisor, docker-socket-proxy, promtail

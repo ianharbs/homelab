@@ -28,7 +28,7 @@ def on_shelfarr(p):
     if u.get("username"):
         lines.append("🙋 Pedido por " + pessoas.mencao(u["username"]))
     if ev == "request_completed":
-        lines.append(f'<a href="{apis.ABS_PUBLIC if audio else apis.KAVITA_PUBLIC}">'
-                     f'{"🎧 Ouvir no Audiobookshelf" if audio else "📖 Ler no Kavita"}</a>')
+        lines.append(f'<a href="{apis.ABS_PUBLIC if audio else apis.BOOKORBIT_PUBLIC}">'
+                     f'{"🎧 Ouvir no Audiobookshelf" if audio else "📖 Ler no BookOrbit"}</a>')
     whatsapp.post("livros", "\n".join(lines), photo=b.get("cover_url"))
     log.info("livro %s: %s", ev, b.get("title"))

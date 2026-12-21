@@ -260,11 +260,6 @@ scrape_configs:
           name: audiobookshelf
           instance: srv-media
           __param_target: 'http://192.168.10.20:13378'
-      - targets: ['http://192.168.10.20:5000']
-        labels:
-          name: kavita
-          instance: srv-media
-          __param_target: 'http://192.168.10.20:5000'
       - targets: ['http://192.168.10.20:4567']
         labels:
           name: suwayomi

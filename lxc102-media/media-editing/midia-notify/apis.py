@@ -12,7 +12,7 @@ JELLYFIN_URL, JELLYFIN_KEY = E("JELLYFIN_URL", "http://jellyfin:8096"), E("JELLY
 
 JELLYFIN_PUBLIC = E("JELLYFIN_PUBLIC_URL", "https://video.ihome.dev.br").rstrip("/")  # Jellyfin público (CT 109)
 SEERR_PUBLIC = E("SEERR_PUBLIC_URL", "https://seerr.ihome.dev.br").rstrip("/")
-KAVITA_PUBLIC = E("KAVITA_PUBLIC_URL", "https://kavita.ihome.dev.br")
+BOOKORBIT_PUBLIC = E("BOOKORBIT_PUBLIC_URL", "https://book.ihome.dev.br")
 ABS_PUBLIC = E("ABS_PUBLIC_URL", "https://audiobook.ihome.dev.br")
 DN_PUBLIC = E("DROPPEDNEEDLE_PUBLIC_URL", "https://dn.ihome.dev.br").rstrip("/")
 

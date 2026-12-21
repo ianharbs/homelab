@@ -266,19 +266,6 @@
 # ============================================================
 - Livros:
 
-    - Kavita:
-        icon: sh-kavita
-        href: https://kavita.ihome.dev.br
-        description: Leitor de livros, HQ e mangá
-        server: docker-srv-media
-        container: kavita
-        widget:
-          type: kavita
-          url: http://192.168.10.20:5000
-          username: "{{HOMEPAGE_VAR_KAVITA_USERNAME}}"
-          password: "{{HOMEPAGE_VAR_KAVITA_PASSWORD}}"
-          key: "{{HOMEPAGE_VAR_KAVITA_KEY}}"
-
     - Suwayomi:
         icon: sh-suwayomi
         href: https://suwayomi.ihome.dev.br

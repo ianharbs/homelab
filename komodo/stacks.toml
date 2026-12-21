@@ -273,10 +273,10 @@ TZ=[[TZ]]
 
 [[stack]]
 name = "media-reading"
-description = "Audiobookshelf, Kavita, Suwayomi, Shelfarr"
+description = "Audiobookshelf, Suwayomi, Shelfarr"
 tags = ["midia", "srv-media"]
 [stack.config]
-links = ["http://192.168.10.20:13378", "http://192.168.10.20:5000", "http://192.168.10.20:4567", "http://192.168.10.20:5056"]
+links = ["http://192.168.10.20:13378", "http://192.168.10.20:4567", "http://192.168.10.20:5056"]
 server = "srv-media"
 repo = "ianharbs/homelab"
 git_account = "ianharbs"

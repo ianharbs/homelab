@@ -58,7 +58,7 @@ def my_jid():
 GROUPS = {  # tipo -> (nome, descrição, só admins enviam)
     "series": ("📺 Séries", "Avisos de episódios novos disponíveis no Jellyfin (iHome).", True),
     "filmes": ("🎬 Filmes", "Avisos de filmes novos disponíveis no Jellyfin (iHome).", True),
-    "livros": ("📚 Livros", "Avisos de livros e audiolivros que chegaram (Kavita / Audiobookshelf).", True),
+    "livros": ("📚 Livros", "Avisos de livros e audiolivros que chegaram (BookOrbit / Audiobookshelf).", True),
     "musica": ("🎵 Música", "Álbuns novos no Navidrome e lançamentos das bandas favoritas.", True),
     "status": ("🤖 Status e Pedidos", "Pergunte: \"cadê o filme Duna?\", \"status da série Severance\", /fila, /recentes. "
                "Peça: \"quero o filme Duna\" ou \"/pedir Severance temporada 2\" e responda com o número da opção.", False),

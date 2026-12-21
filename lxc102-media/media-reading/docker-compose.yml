@@ -18,22 +18,6 @@ services:
       - media_net
     restart: unless-stopped
   
-  kavita:
-    image: lscr.io/linuxserver/kavita:latest
-    container_name: kavita
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-    volumes:
-      - ${CONFIG_PATH}/kavita/config:/config
-      - ${DATA_PATH}/data:/data
-    ports:
-      - 5000:5000
-    networks:
-      - media_net
-    restart: unless-stopped
-
   suwayomi:
     image: ghcr.io/suwayomi/suwayomi-server:preview
     container_name: suwayomi
