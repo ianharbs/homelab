@@ -15,7 +15,7 @@ O que vira mensagem:
 - FALHA (repete a cada REPEAT_H h até resolver, avisa quando volta):
   stack/deployment fora de "running" e servidor inacessível, após GRACE_MIN min seguidos
   (o backup das 03:00 deixa o srv-media inacessível por ~2 min todo dia); disco cheio
-  (na hora); o próprio Komodo sem responder (checado daqui a cada 5 min).
+  (na hora; medido daqui a cada 5 min, o alerta de disco do Komodo é ignorado); o próprio Komodo sem responder (checado daqui a cada 5 min).
 - FALHA pontual (uma vez): build/procedure/action/repo com erro.
 - AÇÃO MANUAL (resumo agrupado, cada item no máximo 1x a cada DEDUPE_D dias):
   imagem nova em stack sem auto-update, Periphery com versão diferente do Core,
@@ -63,7 +63,7 @@ GRACE_MIN = float(CFG.get("GRACE_MIN", "15"))
 REPEAT_H = float(CFG.get("REPEAT_H", "6"))
 DIGEST_MIN = float(CFG.get("DIGEST_MIN", "10"))
 DEDUPE_D = float(CFG.get("DEDUPE_D", "7"))
-DISK_MIN_PCT = float(CFG.get("DISK_MIN_PCT", "90"))  # abaixo disso o alerta de disco do Komodo é ignorado
+DISK_MIN_PCT = float(CFG.get("DISK_MIN_PCT", "90"))  # a partir daqui avisa (medido em check_disks)
 IGNORE = {x.strip() for x in CFG.get("IGNORE", "").split(",") if x.strip()}
 
 FAIL_ONCE = {"BuildFailed", "RepoBuildFailed", "ProcedureFailed", "ActionFailed",
@@ -184,17 +184,6 @@ def handle_alert(alert):
         else:
             err = (d.get("err") or {}).get("error", "")
             open_problem(key, f"servidor <b>{esc(name)}</b> inacessível ({esc(err)})")
-    elif typ == "ServerDisk":
-        key = f"disk:{name}:{d.get('path')}"
-        if resolved:
-            close_problem(key)
-        else:
-            used, total = d.get("used_gb", 0), d.get("total_gb", 1) or 1
-            if used / total * 100 < DISK_MIN_PCT:
-                STATE["problems"].pop(key, None)  # some sem avisar "normalizado"
-                return
-            open_problem(key, f"disco <b>{esc(d.get('path'))}</b> em {esc(name)}: "
-                              f"{used / total:.0%} ({fmt_size(used, total)})", grace=False)
     elif typ in FAIL_ONCE:
         if not resolved:
             msg = d.get("message") or d.get("err") or d.get("version") or ""
@@ -214,7 +203,7 @@ def handle_alert(alert):
                        f"🔁 Resource Sync <b>{esc(name)}</b> com mudanças pendentes — revisar e executar no Komodo")
     elif typ == "Test":
         STATE["once"].append("🧪 Teste do alerter do Komodo: chegou certinho.")
-    # StackAutoUpdated, DeploymentAutoUpdated, ServerCpu, ServerMem, ... → ignorados
+    # StackAutoUpdated, DeploymentAutoUpdated, ServerCpu, ServerMem, ServerDisk (ver check_disks), ... → ignorados
     save_state()
 
 
@@ -279,9 +268,9 @@ def fmt_age(sec):
     return (f"{d}d " if d else "") + (f"{h}h " if h or d else "") + f"{m}min"
 
 
-def komodo_read(typ):
+def komodo_read(typ, params=None):
     req = urllib.request.Request(
-        KOMODO_URL + "/read", data=json.dumps({"type": typ, "params": {}}).encode(),
+        KOMODO_URL + "/read", data=json.dumps({"type": typ, "params": params or {}}).encode(),
         headers={"Content-Type": "application/json", "X-Api-Key": CFG["KOMODO_KEY"],
                  "X-Api-Secret": CFG["KOMODO_SECRET"]})
     with urllib.request.urlopen(req, timeout=20) as r:
@@ -304,6 +293,38 @@ def reconcile():
             close_problem(k)
 
 
+def check_disks():
+    """Mede os discos em vez de esperar o alerta do Komodo: ele avisa uma vez só, com a porcentagem do
+    momento, e em dezembro/2026 o "93%" ficou se repetindo por 10 dias com o disco já em 88%."""
+    if not (CFG.get("KOMODO_KEY") and CFG.get("KOMODO_SECRET")):
+        return
+    for srv in komodo_read("ListServers"):
+        name = srv["name"]
+        if name in IGNORE or (srv.get("info") or {}).get("state") != "Ok":
+            continue  # fora do ar: mantém o que já estava aberto
+        try:
+            disks = komodo_read("GetSystemStats", {"server": name})["disks"]
+        except Exception as e:
+            log("discos de", name, "não lidos:", e)
+            continue
+        full, seen = set(), set()
+        for d in disks:
+            used, total, path = d["used_gb"], d["total_gb"], d["mount"]
+            if not total or d.get("file_system", "").startswith("fuse") or (used, total) in seen:
+                continue  # sshfs = disco de outro servidor; mesmo tamanho e uso = mesmo disco em outro caminho
+            seen.add((used, total))
+            key, pct = f"disk:{name}:{path}", used / total * 100
+            is_open = key in STATE["problems"]
+            if pct < DISK_MIN_PCT - (1 if is_open else 0):  # 1 ponto de folga para não abrir e fechar à toa
+                continue
+            full.add(key)
+            open_problem(key, f"disco <b>{esc(path)}</b> em {esc(name)}: "
+                              f"{pct:.0f}% ({fmt_size(used, total)})", grace=False)
+        for k, p in STATE["problems"].items():
+            if k.startswith(f"disk:{name}:") and k not in full and not p.get("resolved"):
+                close_problem(k)
+
+
 def check_komodo():
     try:
         with urllib.request.urlopen(KOMODO_URL + "/", timeout=15) as r:
@@ -316,18 +337,15 @@ def check_komodo():
         reconcile()
     except Exception as e:
         log("reconciliação falhou:", e)
+    try:
+        check_disks()
+    except Exception as e:
+        log("leitura dos discos falhou:", e)
 
 
 def tick():
     now = time.time()
     probs = STATE["problems"]
-
-    # disco abaixo do limite (alerta aberto antes do DISK_MIN_PCT ou limite mudou): some sem avisar
-    for k in [k for k, p in probs.items() if kind(k) == "disk" and not p.get("resolved")]:
-        m = re.search(r"(\d+)%", probs[k]["desc"])
-        if m and int(m.group(1)) < DISK_MIN_PCT:
-            log("disco abaixo de", DISK_MIN_PCT, "%:", k)
-            del probs[k]
 
     # resolvidos: avisa só se já tinha alertado
     back = [k for k, p in probs.items() if p.get("resolved") and p["last_alert"]]
