@@ -1,2 +1,4 @@
 ask-sdk-core==1.19.0
 ask-sdk-webservice-support==1.3.3
+# a 1.3.0 do PyPI não reconhece OpenSSL x.y.10+ (LibraryNotFoundError ao subir); este commit do autor corrige
+oscrypto @ https://github.com/wbond/oscrypto/archive/d5f3437ed24257895ae1edd9e503cfb352e635a8.zip
