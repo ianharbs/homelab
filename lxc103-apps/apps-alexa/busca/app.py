@@ -4,12 +4,14 @@
 POST /tv                  skill custom "iHome TV" (tv.py)
 POST /music               diretivas da Music Skill API, vindas da Lambda iHomeMusic
 GET  /music/stream|art/…  áudio e capas do Navidrome, com link assinado
-(A skill custom "servidor", busca em pt-BR via HA, foi apagada em 06/12/2026; ver o histórico do git.)
+POST /tv, /servidor       skills custom em pt-BR (tv.py, servidor.py), assinadas pela Amazon
+POST /video               skill de vídeo, pela Lambda iHomeVideo (video.py)
 """
 import hmac
 import json
 import logging
 import os
+import threading
 import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
