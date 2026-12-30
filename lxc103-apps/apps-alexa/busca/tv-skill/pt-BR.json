@@ -21,7 +21,18 @@
             "quero assistir {serie}",
             "tocar {serie}",
             "toca {serie}",
-            "passa {serie}"
+            "passa {serie}",
+            "reproduzir {serie}",
+            "reproduza {serie}",
+            "reproduz {serie}",
+            "trocar para {serie}",
+            "troca para {serie}",
+            "mudar para {serie}",
+            "muda para {serie}",
+            "filme {serie}",
+            "o filme {serie}",
+            "série {serie}",
+            "a série {serie}"
           ]
         },
         {
@@ -82,7 +93,42 @@
             "passa {serie} no hbo",
             "passa {serie} na hbo max",
             "passa {serie} no hbo max",
-            "passa {serie} na max"
+            "passa {serie} na max",
+            "reproduzir {serie} na hbo",
+            "reproduzir {serie} no hbo",
+            "reproduzir {serie} na hbo max",
+            "reproduzir {serie} no hbo max",
+            "reproduzir {serie} na max",
+            "reproduza {serie} na hbo",
+            "reproduza {serie} no hbo",
+            "reproduza {serie} na hbo max",
+            "reproduza {serie} no hbo max",
+            "reproduza {serie} na max",
+            "reproduz {serie} na hbo",
+            "reproduz {serie} no hbo",
+            "reproduz {serie} na hbo max",
+            "reproduz {serie} no hbo max",
+            "reproduz {serie} na max",
+            "trocar para {serie} na hbo",
+            "trocar para {serie} no hbo",
+            "trocar para {serie} na hbo max",
+            "trocar para {serie} no hbo max",
+            "trocar para {serie} na max",
+            "troca para {serie} na hbo",
+            "troca para {serie} no hbo",
+            "troca para {serie} na hbo max",
+            "troca para {serie} no hbo max",
+            "troca para {serie} na max",
+            "mudar para {serie} na hbo",
+            "mudar para {serie} no hbo",
+            "mudar para {serie} na hbo max",
+            "mudar para {serie} no hbo max",
+            "mudar para {serie} na max",
+            "muda para {serie} na hbo",
+            "muda para {serie} no hbo",
+            "muda para {serie} na hbo max",
+            "muda para {serie} no hbo max",
+            "muda para {serie} na max"
           ]
         },
         {
@@ -133,7 +179,35 @@
             "passa {serie} no disney",
             "passa {serie} na disney",
             "passa {serie} no disney plus",
-            "passa {serie} no disney mais"
+            "passa {serie} no disney mais",
+            "reproduzir {serie} no disney",
+            "reproduzir {serie} na disney",
+            "reproduzir {serie} no disney plus",
+            "reproduzir {serie} no disney mais",
+            "reproduza {serie} no disney",
+            "reproduza {serie} na disney",
+            "reproduza {serie} no disney plus",
+            "reproduza {serie} no disney mais",
+            "reproduz {serie} no disney",
+            "reproduz {serie} na disney",
+            "reproduz {serie} no disney plus",
+            "reproduz {serie} no disney mais",
+            "trocar para {serie} no disney",
+            "trocar para {serie} na disney",
+            "trocar para {serie} no disney plus",
+            "trocar para {serie} no disney mais",
+            "troca para {serie} no disney",
+            "troca para {serie} na disney",
+            "troca para {serie} no disney plus",
+            "troca para {serie} no disney mais",
+            "mudar para {serie} no disney",
+            "mudar para {serie} na disney",
+            "mudar para {serie} no disney plus",
+            "mudar para {serie} no disney mais",
+            "muda para {serie} no disney",
+            "muda para {serie} na disney",
+            "muda para {serie} no disney plus",
+            "muda para {serie} no disney mais"
           ]
         },
         {
@@ -184,7 +258,35 @@
             "passa {serie} no paramount",
             "passa {serie} na paramount",
             "passa {serie} no paramount plus",
-            "passa {serie} no paramount mais"
+            "passa {serie} no paramount mais",
+            "reproduzir {serie} no paramount",
+            "reproduzir {serie} na paramount",
+            "reproduzir {serie} no paramount plus",
+            "reproduzir {serie} no paramount mais",
+            "reproduza {serie} no paramount",
+            "reproduza {serie} na paramount",
+            "reproduza {serie} no paramount plus",
+            "reproduza {serie} no paramount mais",
+            "reproduz {serie} no paramount",
+            "reproduz {serie} na paramount",
+            "reproduz {serie} no paramount plus",
+            "reproduz {serie} no paramount mais",
+            "trocar para {serie} no paramount",
+            "trocar para {serie} na paramount",
+            "trocar para {serie} no paramount plus",
+            "trocar para {serie} no paramount mais",
+            "troca para {serie} no paramount",
+            "troca para {serie} na paramount",
+            "troca para {serie} no paramount plus",
+            "troca para {serie} no paramount mais",
+            "mudar para {serie} no paramount",
+            "mudar para {serie} na paramount",
+            "mudar para {serie} no paramount plus",
+            "mudar para {serie} no paramount mais",
+            "muda para {serie} no paramount",
+            "muda para {serie} na paramount",
+            "muda para {serie} no paramount plus",
+            "muda para {serie} no paramount mais"
           ]
         },
         {
@@ -235,7 +337,35 @@
             "passa {serie} no prime",
             "passa {serie} no prime video",
             "passa {serie} na amazon",
-            "passa {serie} no amazon prime"
+            "passa {serie} no amazon prime",
+            "reproduzir {serie} no prime",
+            "reproduzir {serie} no prime video",
+            "reproduzir {serie} na amazon",
+            "reproduzir {serie} no amazon prime",
+            "reproduza {serie} no prime",
+            "reproduza {serie} no prime video",
+            "reproduza {serie} na amazon",
+            "reproduza {serie} no amazon prime",
+            "reproduz {serie} no prime",
+            "reproduz {serie} no prime video",
+            "reproduz {serie} na amazon",
+            "reproduz {serie} no amazon prime",
+            "trocar para {serie} no prime",
+            "trocar para {serie} no prime video",
+            "trocar para {serie} na amazon",
+            "trocar para {serie} no amazon prime",
+            "troca para {serie} no prime",
+            "troca para {serie} no prime video",
+            "troca para {serie} na amazon",
+            "troca para {serie} no amazon prime",
+            "mudar para {serie} no prime",
+            "mudar para {serie} no prime video",
+            "mudar para {serie} na amazon",
+            "mudar para {serie} no amazon prime",
+            "muda para {serie} no prime",
+            "muda para {serie} no prime video",
+            "muda para {serie} na amazon",
+            "muda para {serie} no amazon prime"
           ]
         },
         {
@@ -257,9 +387,188 @@
         {
           "name": "AMAZON.NavigateHomeIntent",
           "samples": []
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": [
+            "é esse",
+            "é essa",
+            "esse mesmo",
+            "essa mesma",
+            "pode ser"
+          ]
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": [
+            "não é esse",
+            "não é essa",
+            "outro",
+            "outra"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": [
+            "pausar",
+            "pausa o vídeo",
+            "pausar o filme",
+            "pausar o episódio"
+          ]
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": [
+            "continua",
+            "continuar o vídeo",
+            "continuar o filme",
+            "despausar"
+          ]
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": [
+            "próximo episódio",
+            "passar para o próximo episódio",
+            "colocar o próximo episódio",
+            "pular o episódio",
+            "trocar de episódio"
+          ]
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": [
+            "episódio anterior",
+            "voltar o episódio",
+            "colocar o episódio anterior"
+          ]
+        },
+        {
+          "name": "PararVideoIntent",
+          "slots": [],
+          "samples": [
+            "parar o vídeo",
+            "para o vídeo",
+            "parar o filme",
+            "parar o episódio",
+            "fechar o vídeo",
+            "tirar o filme"
+          ]
+        },
+        {
+          "name": "AvancarIntent",
+          "slots": [
+            {
+              "name": "minutos",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "avançar",
+            "avança",
+            "avançar {minutos} minutos",
+            "avança {minutos} minutos",
+            "avançar {minutos} minuto",
+            "pular {minutos} minutos"
+          ]
+        },
+        {
+          "name": "VoltarIntent",
+          "slots": [
+            {
+              "name": "minutos",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "voltar {minutos} minutos",
+            "volta {minutos} minutos",
+            "voltar {minutos} minuto",
+            "volta um pouco",
+            "voltar um pouco"
+          ]
+        },
+        {
+          "name": "LegendaIntent",
+          "slots": [
+            {
+              "name": "idioma",
+              "type": "IDIOMA"
+            }
+          ],
+          "samples": [
+            "trocar a legenda",
+            "troca a legenda",
+            "mudar a legenda",
+            "ligar a legenda",
+            "colocar legenda",
+            "outra legenda",
+            "legenda em {idioma}",
+            "colocar legenda em {idioma}",
+            "coloca legenda em {idioma}",
+            "trocar a legenda para {idioma}",
+            "troca a legenda para {idioma}"
+          ]
+        },
+        {
+          "name": "TirarLegendaIntent",
+          "slots": [],
+          "samples": [
+            "tirar a legenda",
+            "tira a legenda",
+            "desligar a legenda",
+            "desliga a legenda",
+            "sem legenda"
+          ]
+        },
+        {
+          "name": "AudioIntent",
+          "slots": [
+            {
+              "name": "idioma",
+              "type": "IDIOMA"
+            }
+          ],
+          "samples": [
+            "trocar o áudio",
+            "troca o áudio",
+            "mudar o áudio",
+            "trocar o idioma",
+            "áudio em {idioma}",
+            "colocar áudio em {idioma}",
+            "colocar o áudio em {idioma}",
+            "trocar o áudio para {idioma}",
+            "troca o áudio para {idioma}"
+          ]
         }
       ],
-      "types": []
+      "types": [
+        {
+          "name": "IDIOMA",
+          "values": [
+            {
+              "name": {
+                "value": "português"
+              }
+            },
+            {
+              "name": {
+                "value": "inglês"
+              }
+            },
+            {
+              "name": {
+                "value": "espanhol"
+              }
+            },
+            {
+              "name": {
+                "value": "japonês"
+              }
+            }
+          ]
+        }
+      ]
     }
   }
 }

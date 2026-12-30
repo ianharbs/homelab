@@ -1,0 +1,52 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "pt-BR": {
+          "name": "iHome Video Teste",
+          "summary": "Filmes e séries na TV da sala",
+          "description": "Skill pessoal: toca filmes e séries da biblioteca de casa na TV da sala.",
+          "examplePhrases": [
+            "Alexa, reproduzir Doctor Who na TV da sala"
+          ],
+          "keywords": []
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "BR"
+      ],
+      "testingInstructions": "Uso pessoal.",
+      "category": "STREAMING_SERVICE"
+    },
+    "apis": {
+      "video": {
+        "locales": {
+          "pt-BR": {
+            "videoProviderTargetingNames": [
+              "iHome Video"
+            ]
+          }
+        },
+        "endpoint": {
+          "uri": "arn:aws:lambda:us-east-1:589246107217:function:iHomeVideo"
+        },
+        "regions": {
+          "NA": {
+            "endpoint": {
+              "uri": "arn:aws:lambda:us-east-1:589246107217:function:iHomeVideo"
+            }
+          }
+        }
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false
+    }
+  }
+}

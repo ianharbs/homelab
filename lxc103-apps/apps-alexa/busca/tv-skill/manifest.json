@@ -5,8 +5,8 @@
       "locales": {
         "pt-BR": {
           "name": "iHome TV",
-          "summary": "Séries na TV da sala",
-          "description": "Coloca séries no Kodi do iHome Player ou abre HBO Max, Disney+, Paramount+ e Prime Video na Bravia.",
+          "summary": "Filmes e séries na TV da sala",
+          "description": "Coloca filmes e séries no Kodi do iHome Player, controla o que está tocando, ou abre HBO Max, Disney+, Paramount+ e Prime Video na Bravia.",
           "examplePhrases": [
             "Alexa, abrir ihome tv",
             "Alexa, peça ao ihome tv para colocar Doctor Who",

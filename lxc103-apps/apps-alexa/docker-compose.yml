@@ -22,6 +22,8 @@ secrets:
     file: ${CONFIG_PATH}/alexa-skill/secrets/music_secret.txt
   NAVIDROME_ENV:
     file: ${CONFIG_PATH}/alexa-skill/secrets/navidrome.env
+  GEMINI_KEY:
+    file: ${CONFIG_PATH}/alexa-skill/secrets/gemini_key.txt
 
 services:
   music-assistant-skill:
@@ -52,6 +54,7 @@ services:
       - ${CONFIG_PATH}/alexa-skill/ask_data:/root/.ask
       - ${CONFIG_PATH}/alexa-skill/instance_data:/app/instance_data
 
+  # Skill de vídeo "iHome Video" (pt-BR, a TV como aparelho): Lambda iHomeVideo -> POST /video
   # Skill de música "iHome Music" (en-US) e skill custom "iHome TV" (pt-BR, POST /tv): Lambda iHomeMusic -> POST /music; áudio do Navidrome em /music/stream
   alexa-busca:
     build: ./busca
@@ -77,3 +80,4 @@ services:
     secrets:
       - MUSIC_SECRET
       - NAVIDROME_ENV
+      - GEMINI_KEY

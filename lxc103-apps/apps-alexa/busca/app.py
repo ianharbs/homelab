@@ -19,6 +19,7 @@ log = logging.getLogger("busca")
 
 import music  # noqa: E402
 import tv  # noqa: E402
+import video  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "5001"))
 
@@ -76,19 +77,20 @@ class Handler(BaseHTTPRequestHandler):
                 log.warning("tv: pedido recusado: %s", e)
                 return self._send(400, '{"error": "bad request"}')
             return self._send(200, resposta if isinstance(resposta, str) else json.dumps(resposta))
-        if self.path == "/music":
+        if self.path in ("/music", "/video"):  # vêm das Lambdas iHomeMusic e iHomeVideo, mesmo código e segredo
+            skill = music if self.path == "/music" else video
             segredo = self.headers.get("X-iHome-Secret") or ""
             if not music.SECRET or not hmac.compare_digest(segredo, music.SECRET):
                 return self._send(403, '{"error": "forbidden"}')
             diretiva = {}
             try:
                 diretiva = json.loads(corpo)
-                resposta = music.trata(diretiva)
+                resposta = skill.trata(diretiva)
             except Exception:
-                log.exception("music: falha")
-                resposta = music.erro("INTERNAL_ERROR")
-            log.info("music %s -> %s", ((diretiva.get("directive", diretiva) if isinstance(diretiva, dict) else {})
-                                         .get("header") or {}).get("name"), resposta["header"]["name"])
+                log.exception("%s: falha", self.path)
+                resposta = skill.erro("INTERNAL_ERROR")
+            log.info("%s %s -> %s", self.path[1:], ((diretiva.get("directive", diretiva) if isinstance(diretiva, dict) else {})
+                                         .get("header") or {}).get("name"), resposta.get("event", resposta)["header"]["name"])
             return self._send(200, json.dumps(resposta))
         self._send(404, '{"error": "not found"}')
 
