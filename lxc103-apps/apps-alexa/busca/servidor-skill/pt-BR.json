@@ -1,0 +1,114 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "servidor",
+      "intents": [
+        {
+          "name": "TocarIntent",
+          "slots": [
+            {
+              "name": "busca",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "tocar {busca}",
+            "toca {busca}",
+            "toque {busca}",
+            "ouvir {busca}",
+            "escutar {busca}",
+            "colocar {busca}",
+            "coloca {busca}",
+            "botar {busca}",
+            "bota {busca}",
+            "põe {busca}",
+            "reproduzir {busca}",
+            "quero ouvir {busca}",
+            "quero escutar {busca}",
+            "me toca {busca}",
+            "o artista {busca}",
+            "a banda {busca}",
+            "o cantor {busca}",
+            "a cantora {busca}",
+            "o álbum {busca}",
+            "o disco {busca}",
+            "a música {busca}",
+            "a playlist {busca}",
+            "músicas de {busca}",
+            "músicas do {busca}",
+            "músicas da {busca}"
+          ]
+        },
+        {
+          "name": "AleatorioIntent",
+          "slots": [],
+          "samples": [
+            "tocar música",
+            "tocar músicas",
+            "tocar qualquer coisa",
+            "toca qualquer coisa",
+            "tocar músicas aleatórias",
+            "tocar minha biblioteca",
+            "qualquer coisa"
+          ]
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": [
+            "é esse",
+            "é essa",
+            "esse mesmo",
+            "essa mesma",
+            "pode ser"
+          ]
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": [
+            "não é esse",
+            "não é essa",
+            "outro",
+            "outra"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": []
+    }
+  }
+}

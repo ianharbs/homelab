@@ -18,6 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("busca")
 
 import music  # noqa: E402
+import servidor  # noqa: E402
 import tv  # noqa: E402
 import video  # noqa: E402
 
@@ -70,11 +71,11 @@ class Handler(BaseHTTPRequestHandler):
         if tamanho > 100_000:
             return self._send(413, '{"error": "too large"}')
         corpo = self.rfile.read(tamanho).decode("utf-8")
-        if self.path == "/tv":  # skill custom "iHome TV": assinatura da Amazon verificada pelo ask-sdk
+        if self.path in ("/tv", "/servidor"):  # skills custom "iHome TV" e "servidor": assinatura da Amazon verificada pelo ask-sdk
             try:
-                resposta = tv.webservice.verify_request_and_dispatch(dict(self.headers.items()), corpo)
+                resposta = (tv if self.path == "/tv" else servidor).webservice.verify_request_and_dispatch(dict(self.headers.items()), corpo)
             except Exception as e:
-                log.warning("tv: pedido recusado: %s", e)
+                log.warning("%s: pedido recusado: %s", self.path[1:], e)
                 return self._send(400, '{"error": "bad request"}')
             return self._send(200, resposta if isinstance(resposta, str) else json.dumps(resposta))
         if self.path in ("/music", "/video"):  # vêm das Lambdas iHomeMusic e iHomeVideo, mesmo código e segredo
@@ -101,5 +102,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not music.SECRET:
         log.warning("MUSIC_SECRET vazio: /music e /music/stream vão recusar tudo")
+    threading.Thread(target=servidor.aquece, daemon=True).start()
     log.info("ouvindo em :%d", PORT)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

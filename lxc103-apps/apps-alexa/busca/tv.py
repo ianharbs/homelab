@@ -173,15 +173,7 @@ def tocando():
 
 
 # ---------------------------------------------------------------- Gemini (só quando a busca normal não acha)
-def pergunta_gemini(texto, itens):
-    """(itens da biblioteca que podem ser o pedido, título correto do pedido)."""
-    lista = "\n".join(f"{n}|{i['tipo']}|{i['label']} ({i['year']})" for n, i in enumerate(itens))
-    prompt = ("Uma pessoa no Brasil pediu por voz um filme ou série; a transcrição pode ter erros ou ser só uma "
-              f"descrição.\nPedido: {json.dumps(texto, ensure_ascii=False)}\n\nBiblioteca (número|tipo|título):\n{lista}\n\n"
-              "ids: até 3 números da biblioteca que são provavelmente o que ela pediu, do mais provável ao menos; "
-              "vazio se nenhum for. titulo: o título oficial no Brasil do que ela pediu, ou vazio se não souber.")
-    esquema = {"type": "OBJECT", "properties": {"ids": {"type": "ARRAY", "items": {"type": "INTEGER"}},
-                                                "titulo": {"type": "STRING"}}, "required": ["ids", "titulo"]}
+def gemini(prompt, esquema):
     corpo = {"contents": [{"parts": [{"text": prompt}]}],
              "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": esquema}}
     with open(GEMINI_CHAVE) as f:
@@ -193,11 +185,22 @@ def pergunta_gemini(texto, itens):
     while True:
         try:
             with urllib.request.urlopen(req, timeout=max(1, fim - time.monotonic())) as r:
-                d = json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
-            break
+                return json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
         except urllib.error.HTTPError as e:  # 503 de modelo cheio volta rápido: tenta de novo se der tempo
             if e.code not in (429, 500, 503) or fim - time.monotonic() < 2.5:
                 raise
+
+
+def pergunta_gemini(texto, itens):
+    """(itens da biblioteca que podem ser o pedido, título correto do pedido)."""
+    lista = "\n".join(f"{n}|{i['tipo']}|{i['label']} ({i['year']})" for n, i in enumerate(itens))
+    prompt = ("Uma pessoa no Brasil pediu por voz um filme ou série; a transcrição pode ter erros ou ser só uma "
+              f"descrição.\nPedido: {json.dumps(texto, ensure_ascii=False)}\n\nBiblioteca (número|tipo|título):\n{lista}\n\n"
+              "ids: até 3 números da biblioteca que são provavelmente o que ela pediu, do mais provável ao menos; "
+              "vazio se nenhum for. titulo: o título oficial no Brasil do que ela pediu, ou vazio se não souber.")
+    esquema = {"type": "OBJECT", "properties": {"ids": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+                                                "titulo": {"type": "STRING"}}, "required": ["ids", "titulo"]}
+    d = gemini(prompt, esquema)
     return [itens[n] for n in d["ids"][:3] if 0 <= n < len(itens)], d["titulo"].strip()
 
 

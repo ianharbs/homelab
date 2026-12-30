@@ -192,6 +192,15 @@ FILAS = {}
 _LOCK = threading.Lock()
 
 
+def nova_fila(songs):
+    fila_id = uuid.uuid4().hex[:12]
+    with _LOCK:
+        FILAS[fila_id] = {"songs": songs, "quando": time.time()}
+        for velho in [k for k, v in FILAS.items() if time.time() - v["quando"] > 3 * 86400]:
+            del FILAS[velho]
+    return fila_id
+
+
 def item(fila_id, i):
     s = FILAS[fila_id]["songs"][i]
     uri, exp = link("stream", s["id"])
@@ -241,11 +250,7 @@ def trata(diretiva):
             return erro()
         if (p.get("playbackModes") or {}).get("shuffle"):
             random.shuffle(songs)
-        fila_id = uuid.uuid4().hex[:12]
-        with _LOCK:
-            FILAS[fila_id] = {"songs": songs, "quando": time.time()}
-            for velho in [k for k, v in FILAS.items() if time.time() - v["quando"] > 3 * 86400]:
-                del FILAS[velho]
+        fila_id = nova_fila(songs)
         return {"header": _header("Alexa.Media.Playback", "Initiate.Response"),
                 "payload": {"playbackMethod": {"type": "ALEXA_AUDIO_PLAYER_QUEUE", "id": fila_id,
                                                "rules": {"feedback": {"type": "PREFERENCE", "enabled": False}},

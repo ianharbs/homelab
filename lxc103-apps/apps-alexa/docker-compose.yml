@@ -72,6 +72,8 @@ services:
       # Skill "iHome TV" (POST /tv): Kodi do iHome Player + apps da Bravia por ADB
       - TV_SKILL_ID=amzn1.ask.skill.2cd34b61-eb60-440f-8968-f350d2006a42
       - KODI_HOST=192.168.0.11
+      # Skill "servidor" (POST /servidor): música do Navidrome por conversa, tocando na Echo
+      - SERVIDOR_SKILL_ID=amzn1.ask.skill.97a77144-043e-47b7-a65f-1835bce9a193
       - TV_ADB=192.168.0.12:5555
       - TZ=${TZ}
     volumes:
